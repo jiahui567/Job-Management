@@ -1,0 +1,1273 @@
+
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'dart:io';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../Controller/vehicle_controller.dart';
+
+class VMAddVehicleWidget extends StatefulWidget {
+  const VMAddVehicleWidget({super.key});
+
+  static String routeName = 'VM_addVehicle';
+  static String routePath = 'vMAddVehicle';
+
+  @override
+  State<VMAddVehicleWidget> createState() => _VMAddVehicleWidgetState();
+}
+
+class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
+
+  final scaffoldKey = GlobalKey<ScaffoldState>();
+  final TextEditingController _vehicleMakeController = TextEditingController();
+  final TextEditingController _vehicleModelController = TextEditingController();
+  final TextEditingController _vehicleVinController = TextEditingController();
+  final TextEditingController _plateController = TextEditingController();
+  final TextEditingController _yearController = TextEditingController();
+  final TextEditingController _remarkController = TextEditingController();
+  final TextEditingController _colorController = TextEditingController();
+  final TextEditingController _mileageController = TextEditingController();
+  final TextEditingController _engineController = TextEditingController();
+  final vehicleService = VehicleService();
+  String? _selectedFuelType;
+  @override
+  void initState() {
+    super.initState();
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+    _vehicleMakeController.dispose();
+    _vehicleModelController.dispose();
+    _vehicleVinController.dispose();
+    _plateController.dispose();
+    _yearController.dispose();
+    _remarkController.dispose();
+    _colorController.dispose();
+    _mileageController.dispose();
+    _engineController.dispose();
+
+  }
+
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        FocusScope.of(context).unfocus();
+        FocusManager.instance.primaryFocus?.unfocus();
+      },
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: Color(0xFFEFECEC),
+        appBar: AppBar(
+          backgroundColor: Color(0xFF021036),
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color: const Color(0xFFFAF6F4),
+              size: 30,
+            ),
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            iconSize: 60,
+            padding: EdgeInsets.zero,
+          ),
+          title: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(25, 0, 0, 0),
+            child: Text(
+              'Add Vehicle',
+              style: GoogleFonts.urbanist(
+                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  letterSpacing: 0.0,
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+          actions: [],
+          centerTitle: false,
+          elevation: 2,
+        ),
+        body: SafeArea(
+          top: true,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Color(0xFFEFECEC),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.max,
+                children: [
+                  Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.max,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(height:16),
+                          Container(
+                            width: double.infinity,
+                            height: 120,
+                            decoration: BoxDecoration(
+                              color: Color(0xFFFAF6F4),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color:
+                                Color(0xFF021036),
+                                width: 2,
+                              ),
+                            ),
+                            child: Padding(
+                              padding: EdgeInsets.all(16),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.max,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.directions_car_rounded,
+                                    color: Color(0xFF021036),
+                                    size: 48,
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsetsDirectional.fromSTEB(0, 8, 0, 0),
+                                    child: Text(
+                                      'Vehicle Information',
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Color(0xFF021036),
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          SizedBox(height:16),
+                          Form(
+                            // key: _model.formKey,
+                            autovalidateMode: AutovalidateMode.disabled,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.max,
+                              children: [
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Vehicle Make',
+                                      style: GoogleFonts.notoSans(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _vehicleMakeController,
+                                      autofocus: true,
+                                      textCapitalization:
+                                      TextCapitalization.words,
+                                      textInputAction: TextInputAction.next,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText: 'e.g., Toyota, Honda, Ford',
+                                        hintStyle: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF233D4A),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding:
+                                        EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        // Your own validator logic
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter text';
+                                        }
+                                        return null;
+                                      },
+                                      inputFormatters: [
+                                        if (!(Platform.isAndroid || Platform.isIOS))
+                                          TextInputFormatter.withFunction((oldValue, newValue) {
+                                            String capitalized = newValue.text
+                                                .split(' ')
+                                                .map((word) => word.isEmpty
+                                                ? word
+                                                : word[0].toUpperCase() + word.substring(1))
+                                                .join(' ');
+                                            return TextEditingValue(
+                                              text: capitalized,
+                                              selection: newValue.selection,
+                                            );
+                                          }),
+                                      ],
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Vehicle Model',
+                                      style: GoogleFonts.notoSans(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _vehicleModelController,
+                                      textCapitalization:
+                                      TextCapitalization.words,
+                                      textInputAction: TextInputAction.next,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText: 'e.g., Camry, Civic, F-150',
+                                        hintStyle: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w400,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF233D4A),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding:
+                                        EdgeInsetsDirectional.fromSTEB(
+                                            16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        // Your own validator logic
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter text';
+                                        }
+                                        return null;
+                                      },
+                                      inputFormatters: [
+                                        if (!(Platform.isAndroid || Platform.isIOS))
+                                          TextInputFormatter.withFunction((oldValue, newValue) {
+                                            String capitalized = newValue.text
+                                                .split(' ')
+                                                .map((word) => word.isEmpty
+                                                ? word
+                                                : word[0].toUpperCase() + word.substring(1))
+                                                .join(' ');
+                                            return TextEditingValue(
+                                              text: capitalized,
+                                              selection: newValue.selection,
+                                            );
+                                          }),
+                                      ],
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                SizedBox(height:16),
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.max,
+                                        crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Year',
+                                            style: GoogleFonts.notoSans(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(height:8),
+                                          TextFormField(
+                                            controller: _yearController,
+                                            textInputAction: TextInputAction.next,
+                                            obscureText: false,
+                                            decoration: InputDecoration(
+                                              hintText: '2024',
+                                              hintStyle: GoogleFonts.urbanist(
+                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFFA7B1B5),
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0xFF021036),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              errorBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedErrorBorder:
+                                              OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              filled: true,
+                                              fillColor:Color(0xFFFAF6F4),
+                                              contentPadding:
+                                              EdgeInsetsDirectional
+                                                  .fromSTEB(16, 16, 16, 16),
+                                            ),
+                                            style: GoogleFonts.urbanist(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            keyboardType: TextInputType.number,
+
+                                          ),
+                                          SizedBox(height:8),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(width:10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.start,
+                                        crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Color',
+                                            style: GoogleFonts.notoSans(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 18,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(height:8),
+                                          TextFormField(
+                                            controller: _colorController,
+                                            textCapitalization: TextCapitalization.words,
+                                            textInputAction: TextInputAction.next,
+                                            obscureText: false,
+                                            decoration: InputDecoration(
+                                              hintText: 'White',
+                                              hintStyle: GoogleFonts.urbanist(
+                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFFA7B1B5),
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color:Color(0xFF021036),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              errorBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedErrorBorder:
+                                              OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              filled: true,
+                                              fillColor:Color(0xFFFAF6F4),
+                                              contentPadding:
+                                              EdgeInsetsDirectional
+                                                  .fromSTEB(16, 16, 16, 16),
+                                            ),
+                                            style: GoogleFonts.urbanist(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            validator: (value) {
+                                              // Your own validator logic
+                                              if (value == null || value.isEmpty) {
+                                                return 'Please enter text';
+                                              }
+                                              return null;
+                                            },
+                                            inputFormatters: [
+                                              if (!(Platform.isAndroid || Platform.isIOS))
+                                                TextInputFormatter.withFunction((oldValue, newValue) {
+                                                  String capitalized = newValue.text
+                                                      .split(' ')
+                                                      .map((word) => word.isEmpty ? word : word[0].toUpperCase() + word.substring(1))
+                                                      .join(' ');
+                                                  return TextEditingValue(
+                                                    text: capitalized,
+                                                    selection: newValue.selection,
+                                                  );
+                                                }),
+                                            ],
+                                          ),
+                                          SizedBox(height:8),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(width:12),
+                                  ],
+                                ),
+                                SizedBox(height:16),
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(height:8),
+                                    Text(
+                                      'Vehicle Identification Number (VIN)',
+                                      style: GoogleFonts.notoSans(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _vehicleVinController,
+                                      textCapitalization:
+                                      TextCapitalization.characters,
+                                      textInputAction: TextInputAction.next,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText: '17-character VIN number',
+                                        hintStyle: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF021036),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        // Your own validator logic
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter text';
+                                        }
+                                        return null;
+                                      },
+                                      inputFormatters: [
+                                        if (!(Platform.isAndroid || Platform.isIOS))
+                                          TextInputFormatter.withFunction((oldValue, newValue) {
+                                            String capitalized = newValue.text
+                                                .split(' ')
+                                                .map((word) => word.isEmpty
+                                                ? word
+                                                : word[0].toUpperCase() + word.substring(1))
+                                                .join(' ');
+                                            return TextEditingValue(
+                                              text: capitalized,
+                                              selection: newValue.selection,
+                                            );
+                                          }),
+                                      ],
+                                    ),
+                                    SizedBox(height:8),
+                                    Text(
+                                      'The VIN is usually found on the dashboard or driver\'s side door frame',
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Color(0xFF57636C),
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                SizedBox(height:8),
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'License Plate Number',
+                                      style: GoogleFonts.notoSans(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _plateController,
+                                      textCapitalization:
+                                      TextCapitalization.characters,
+                                      textInputAction: TextInputAction.next,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText: 'ABC-1234',
+                                        hintStyle: GoogleFonts.notoSans(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF021036),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding:
+                                        EdgeInsetsDirectional.fromSTEB(
+                                            16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      validator: (value) {
+                                        // Your own validator logic
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter text';
+                                        }
+                                        return null;
+                                      },
+                                      inputFormatters: [
+                                        if (!(Platform.isAndroid || Platform.isIOS))
+                                          TextInputFormatter.withFunction((oldValue, newValue) {
+                                            String capitalized = newValue.text
+                                                .split(' ')
+                                                .map((word) => word.isEmpty
+                                                ? word
+                                                : word[0].toUpperCase() + word.substring(1))
+                                                .join(' ');
+                                            return TextEditingValue(
+                                              text: capitalized,
+                                              selection: newValue.selection,
+                                            );
+                                          }),
+                                      ],
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                SizedBox(height:16),
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.max,
+                                        crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                          SizedBox(height:8),
+                                          Text(
+                                            'Next Service Mileage',
+                                            style: GoogleFonts.notoSans(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(height:8),
+                                          TextFormField(
+                                            controller: _mileageController,
+                                            textInputAction: TextInputAction.next,
+                                            obscureText: false,
+                                            decoration: InputDecoration(
+                                              hintText: 'e.g. 50,000',
+                                              hintStyle: GoogleFonts.urbanist(
+                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFFA7B1B5),
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0xFF021036),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Colors.green,
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              errorBorder: OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              focusedErrorBorder:
+                                              OutlineInputBorder(
+                                                borderSide: BorderSide(
+                                                  color: Color(0x00000000),
+                                                  width: 1,
+                                                ),
+                                                borderRadius:
+                                                BorderRadius.circular(12),
+                                              ),
+                                              filled: true,
+                                              fillColor:Color(0xFFFAF6F4),
+                                              contentPadding:
+                                              EdgeInsetsDirectional
+                                                  .fromSTEB(16, 16, 16, 16),
+                                            ),
+                                            style: GoogleFonts.urbanist(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            keyboardType: TextInputType.number,
+
+                                          ),
+                                          SizedBox(height:8),
+                                        ],
+                                      ),
+                                    ),
+                                    SizedBox(width:10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.max,
+                                        crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Fuel Type',
+                                            style: GoogleFonts.urbanist(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          SizedBox(height:8),
+                                          DropdownButtonFormField<String>(
+                                            value: _selectedFuelType,
+                                            decoration: InputDecoration(
+                                              filled: true,
+                                              fillColor: const Color(0xFFFAF6F4), // background color
+                                              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                                              enabledBorder: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(12),
+                                                borderSide: const BorderSide(
+                                                  color: Color(0xFF021036), // borderColor
+                                                  width: 1,
+                                                ),
+                                              ),
+                                              focusedBorder: OutlineInputBorder(
+                                                borderRadius: BorderRadius.circular(12),
+                                                borderSide: const BorderSide(
+                                                  color: Color(0xFF021036),
+                                                  width: 1,
+                                                ),
+                                              ),
+                                            ),
+                                            hint: Text(
+                                              'Select fuel type',
+                                              style: GoogleFonts.notoSans(
+                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFFA7B1B5),
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            icon: const Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              color: Colors.green,
+                                              size: 24,
+                                            ),
+                                            style: GoogleFonts.notoSans(
+                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                letterSpacing: 0.0,
+                                                color: Colors.black,
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            items: const [
+                                              DropdownMenuItem(value: 'gasoline', child: Text('Gasoline')),
+                                              DropdownMenuItem(value: 'diesel', child: Text('Diesel')),
+                                              DropdownMenuItem(value: 'electric', child: Text('Electric')),
+                                              DropdownMenuItem(value: 'hybrid', child: Text('Hybrid')),
+                                            ],
+                                            onChanged: (val) {
+                                              setState(() {
+                                                  _selectedFuelType = val; // Save selected value
+                                              });
+                                            },
+                                          ),
+                                          SizedBox(height:8),
+                                        ],
+
+                                      ),
+                                    ),
+                                    SizedBox(width:12),
+                                  ],
+                                ),
+                                SizedBox(height:8),
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Engine Size',
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _engineController,
+                                      textInputAction: TextInputAction.next,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText: 'e.g., 2.0L, 3.5L V6',
+                                        hintStyle: GoogleFonts.notoSans(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF021036),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Colors.green,
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding:
+                                        EdgeInsetsDirectional.fromSTEB(
+                                            16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                Column(
+                                  mainAxisSize: MainAxisSize.max,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Remark',
+                                      style: GoogleFonts.urbanist (
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height:8),
+                                    TextFormField(
+                                      controller: _remarkController,
+                                      textCapitalization:
+                                      TextCapitalization.sentences,
+                                      textInputAction: TextInputAction.done,
+                                      obscureText: false,
+                                      decoration: InputDecoration(
+                                        hintText:
+                                        'Any special features, modifications, or important details...',
+                                        hintStyle: GoogleFonts.notoSans(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Color(0xFFA7B1B5),
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0xFF021036),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Colors.green,
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        errorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        focusedErrorBorder: OutlineInputBorder(
+                                          borderSide: BorderSide(
+                                            color: Color(0x00000000),
+                                            width: 1,
+                                          ),
+                                          borderRadius:
+                                          BorderRadius.circular(12),
+                                        ),
+                                        filled: true,
+                                        fillColor: Color(0xFFFAF6F4),
+                                        contentPadding:
+                                        EdgeInsetsDirectional.fromSTEB(
+                                            16, 16, 16, 16),
+                                      ),
+                                      style: GoogleFonts.notoSans(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      maxLines: 4,
+                                      minLines: 3,
+                                      keyboardType: TextInputType.multiline,
+                                      validator: (value) {
+                                        // Your own validator logic
+                                        if (value == null || value.isEmpty) {
+                                          return 'Please enter text';
+                                        }
+                                        return null;
+                                      },
+                                      inputFormatters: [
+                                        if (!(Platform.isAndroid || Platform.isIOS))
+                                          TextInputFormatter.withFunction((oldValue, newValue) {
+                                            String capitalized = newValue.text
+                                                .split(' ')
+                                                .map((word) => word.isEmpty
+                                                ? word
+                                                : word[0].toUpperCase() + word.substring(1))
+                                                .join(' ');
+                                            return TextEditingValue(
+                                              text: capitalized,
+                                              selection: newValue.selection,
+                                            );
+                                          }),
+                                      ],
+                                    ),
+                                    SizedBox(height:8),
+                                  ],
+                                ),
+                                SizedBox(height:16),
+                              ],
+                            ),
+                          ),
+                          SizedBox(height:20),
+                          Row(
+                            mainAxisSize: MainAxisSize.max,
+                            children: [
+                              SizedBox(width:12),
+                              Expanded(
+                                child: ElevatedButton(
+                                  onPressed: () {
+                                    Navigator.pop(context);
+                                  },
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(0, 50), // height: 50
+                                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                                    backgroundColor: const Color(0xFFF8F8F8), // ghost color (replace with your FlutterFlowTheme ghost value)
+                                    elevation: 0,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: const BorderSide(
+                                        color: Color(0xFFB00020), // error color (replace with your FlutterFlowTheme.error)
+                                        width: 2,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    'Cancel',
+                                    style: GoogleFonts.manrope(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.0,
+                                      color: const Color(0xFFE63946), // imperialRed (replace with your FlutterFlowTheme.imperialRed)
+                                    ),
+                                  ),
+                                )
+
+                              ),
+                              SizedBox(width:12),
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  onPressed: () async {
+                                    try {
+                                      await vehicleService.addVehicle({
+                                        'plateNumber': _plateController.text,
+                                        'model': _vehicleModelController.text,
+                                        'color': _colorController.text,
+                                        'brand': _vehicleMakeController.text,
+                                        'year': _yearController.text,
+                                        'mileage': _mileageController.text,
+                                        'engine': _engineController.text,
+                                        'remark': _remarkController.text,
+                                        'vin': _vehicleVinController.text,
+                                        'fuelType': _selectedFuelType ?? '',
+                                      });
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        const SnackBar(content: Text(
+                                            'Vehicle added successfully!')),
+                                      );
+                                      Navigator.pop(context);
+                                    }catch(e){
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Error: $e')),
+                                      );
+                                    }
+                                  },
+                                  icon: const Icon(
+                                    Icons.add_rounded,
+                                    size: 20,
+                                    color: Colors.white, // iconColor
+                                  ),
+                                  label: Text(
+                                    'Add Vehicle',
+                                    style: GoogleFonts.manrope(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                      letterSpacing: 0.0,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    minimumSize: const Size(0, 50), // height: 50
+                                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                                    backgroundColor: Colors.green,
+                                    elevation: 2,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                      side: const BorderSide(
+                                        color: Color(0xFF388E3C),
+                                        width: 1,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                              ),
+                              SizedBox(width:12),
+                            ],
+                          ),
+                          SizedBox(height:32),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
