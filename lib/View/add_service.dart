@@ -10,8 +10,6 @@ import '../spare_parts_model.dart';
 class VMAddServiceWidget extends StatefulWidget {
   const VMAddServiceWidget({super.key});
 
-  static String routeName = 'VM_addService';
-  static String routePath = 'vMAddService';
 
   @override
   State<VMAddServiceWidget> createState() => _VMAddServiceWidgetState();
