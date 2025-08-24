@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 class VehicleService {
   final CollectionReference _vehiclesCollection =
   FirebaseFirestore.instance.collection('vehicles');
+  final _db = FirebaseFirestore.instance;
 
   Future<void> addVehicle(Map<String, dynamic> vehicleData) async {
     await _vehiclesCollection.add({
@@ -11,8 +12,33 @@ class VehicleService {
     });
   }
 
-  Stream<QuerySnapshot> getVehiclesStream() {
-    return _vehiclesCollection.orderBy('createdAt', descending: true).snapshots();
+  Future<List<Map<String, dynamic>>> getVehiclesStream() async {
+    final db = FirebaseFirestore.instance;
+
+    final vehicleSnap = await db.collection('vehicles').get();
+    List<Map<String, dynamic>> result = [];
+
+    for (var v in vehicleSnap.docs) {
+      final vehicleData = v.data();
+      final customerId = vehicleData['customerId'];
+
+      Map<String, dynamic>? customerData;
+      if (customerId != null) {
+        final customerSnap =
+            await db.collection('customers').doc(customerId).get();
+        if (customerSnap.exists) {
+          customerData = customerSnap.data();
+        }
+      }
+
+      result.add({
+        'vehicle': vehicleData,
+        'customer': customerData,
+        'vehicleId': v.id,
+      });
+    }
+
+    return result;
   }
 
   Future<void> deleteVehicle(String docId) async {
@@ -23,4 +49,29 @@ class VehicleService {
     await _vehiclesCollection.doc(docId).update(updatedData);
   }
 
+  Future<Map<String, dynamic>> getVehicleDetail(String vehicleId) async {
+    final vehicleDoc = await _db.collection('vehicles').doc(vehicleId).get();
+
+    if (!vehicleDoc.exists) {
+      throw Exception("Vehicle not found");
+    }
+
+    final vehicleData = vehicleDoc.data()!;
+
+    // Fetch related customer
+    String? customerId = vehicleData['customerId'];
+    Map<String, dynamic>? customerData;
+
+    if (customerId != null) {
+      final customerDoc = await _db.collection('customers').doc(customerId).get();
+      if (customerDoc.exists) {
+        customerData = customerDoc.data();
+      }
+    }
+
+    return {
+      "vehicle": vehicleData,
+      "customer": customerData,
+    };
+  }
 }

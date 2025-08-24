@@ -3,11 +3,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import 'View/add_vehicle.dart';
-import 'View/vehicle_detail.dart';
+import 'add_vehicle.dart';
+import 'vehicle_detail.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'Controller/vehicle_controller.dart';
-
+import '../Controller/vehicle_controller.dart';
+import 'add_customer.dart';
 
 
 
@@ -67,7 +67,6 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                 iconSize: 48,
                 icon: Icon(Icons.add_rounded, color: Colors.white, size: 24),
                 onPressed: () async {
-                  //   context.pushNamed(AddVehicleWidget.routeName);
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -171,8 +170,13 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                           color: Colors.black,
                           size: 24,
                         ),
-                        onPressed: () {
-                          print('IconButton pressed ...');
+                        onPressed: () async {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const AddCustomerPage(),
+                            ),
+                          );
                         },
                       ),
                     ],
@@ -207,8 +211,8 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                 width: 1,
                               ),
                             ),
-                              child: StreamBuilder<QuerySnapshot>(
-                                stream: vehicleService.getVehiclesStream(),
+                              child: FutureBuilder<List<Map<String, dynamic>>>(
+                                future: vehicleService.getVehiclesStream(),
                                 builder: (context, snapshot) {
                                   if (!snapshot.hasData) {
                                     return Center(
@@ -216,24 +220,21 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                     );
                                   }
 
-                                  final vehicles = snapshot.data!.docs;
-                                  for (var doc in vehicles) {
-                                    print('Vehicle data: ${doc.data()}');
-                                  }
+                                  final vehicles = snapshot.data!;
+
                                   return ListView.builder(
                                     shrinkWrap: true,
                                     physics: NeverScrollableScrollPhysics(),
                                     itemCount: vehicles.length,
                                     itemBuilder: (context, index) {
-                                      final vehicleData =
-                                          vehicles[index].data()!
-                                              as Map<String, dynamic>;
+                                      final vehicleData = vehicles[index]['vehicle'];
+                                      final customer = vehicles[index]['customer'];
 
                                       final plateNumber = vehicleData['plateNumber'] ?? 'N/A';
                                       final model = vehicleData['model'] ?? 'N/A';
                                       final customerId = vehicleData['customerId'] ?? 'N/A';
                                       final imageUrl = vehicleData['imageUrl'] ?? 'https://via.placeholder.com/80x60';
-                                      final docId = vehicles[index].id;
+                                      final docId = vehicles[index]['vehicleId'];
                                       return InkWell(
                                         splashColor: Colors.transparent,
                                         focusColor: Colors.transparent,
@@ -282,7 +283,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                               color: Colors.black,
                                                               fontSize: 18,
                                                               fontWeight:
-                                                                  FontWeight.w600,
+                                                                  FontWeight.w800,
                                                             ),
                                                       ),
                                                     ),
@@ -311,7 +312,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                                       color: Color(
                                                                         0xFF57636c,
                                                                       ),
-                                                                      fontSize: 14,
+                                                                      fontSize: 16,
                                                                       fontWeight:
                                                                           FontWeight
                                                                               .w600,
@@ -333,7 +334,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                         SizedBox(width: 8),
 
                                                         Text(
-                                                          customerId,
+                                                          "${customer['name']}",
                                                           style: GoogleFonts.notoSans(
                                                             textStyle:
                                                                 Theme.of(context)
@@ -345,7 +346,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                                       color: Color(
                                                                         0xFF57636c,
                                                                       ),
-                                                                      fontSize: 14,
+                                                                      fontSize: 16,
                                                                       fontWeight:
                                                                           FontWeight
                                                                               .w600,

@@ -2,6 +2,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_flow/Controller/customer_controller.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
@@ -30,7 +31,10 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
   final TextEditingController _colorController = TextEditingController();
   final TextEditingController _mileageController = TextEditingController();
   final TextEditingController _engineController = TextEditingController();
+  String? _selectedCustomerId;
+  String? _selectedCustomerName;
   final vehicleService = VehicleService();
+  final CustomerController _customerService = CustomerController();
   String? _selectedFuelType;
   @override
   void initState() {
@@ -51,7 +55,45 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
     _engineController.dispose();
 
   }
-
+  void _selectCustomer() async {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) {
+        return FutureBuilder<QuerySnapshot>(
+          future: FirebaseFirestore.instance
+              .collection('customers')
+              .orderBy('createdAt', descending: true)
+              .limit(10)
+              .get(),
+          builder: (context, snapshot) {
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final customers = snapshot.data!.docs;
+            return ListView.builder(
+              itemCount: customers.length,
+              itemBuilder: (context, index) {
+                final customer = customers[index];
+                final name = customer['name'];
+                final phone = customer['phone'];
+                return ListTile(
+                  title: Text(name),
+                  subtitle: Text(phone),
+                  onTap: () {
+                    setState(() {
+                      _selectedCustomerId = customer.id;
+                      _selectedCustomerName = name;
+                    });
+                    Navigator.pop(context);
+                  },
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1161,6 +1203,20 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                               ],
                             ),
                           ),
+                          Row(
+                            children: [
+                              ElevatedButton(
+                                onPressed: _selectCustomer,
+                                child: const Text("Select Customer"),
+                              ),
+                              const SizedBox(width: 10),
+                              if (_selectedCustomerName != null)
+                                Text(
+                                  "Selected: $_selectedCustomerName",
+                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                                ),
+                            ],
+                          ),
                           SizedBox(height:20),
                           Row(
                             mainAxisSize: MainAxisSize.max,
@@ -1212,11 +1268,10 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                         'remark': _remarkController.text,
                                         'vin': _vehicleVinController.text,
                                         'fuelType': _selectedFuelType ?? '',
+                                        'customerId': _selectedCustomerId,
                                       });
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
-                                        const SnackBar(content: Text(
-                                            'Vehicle added successfully!')),
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('Vehicle added successfully!')),
                                       );
                                       Navigator.pop(context);
                                     }catch(e){
