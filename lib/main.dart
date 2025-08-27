@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'View/vehicle_list.dart';
+import 'package:flutter_flow/View/cms/add_customer.dart';
+import 'View/inventory/add_new_part.dart';
+import 'View/vehicle/vehicle_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 
@@ -23,9 +25,9 @@ class _MyAppState extends State<MyApp> {
   final List<Widget> _pages = [
     Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
-    Center(child: Text("CMS Page")),
+    AddCustomerPage(),
     Center(child: Text("Schedule Page")),
-    Center(child: Text("Inventory Page")),
+    IVAddNewPartsWidget(),
     Center(child: Text("Invoice Page")),
   ];
 

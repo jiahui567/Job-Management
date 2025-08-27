@@ -5,10 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
-import '../spare_parts_model.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_flow/Controller/spare_part_controller.dart';
+import 'package:flutter_flow/Controller/vehicleService_controller.dart';
+import 'package:intl/intl.dart';
+import 'package:flutter_flow/Model/vehicleService_model.dart';
 
 class VMAddServiceWidget extends StatefulWidget {
-  const VMAddServiceWidget({super.key});
+  final String vehicleId;
+  const VMAddServiceWidget({super.key, required this.vehicleId});
 
 
   @override
@@ -19,11 +24,34 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _serviceTypeController = TextEditingController();
+  final TextEditingController _serviceDateController = TextEditingController();
   final TextEditingController _mileageController = TextEditingController();
   final TextEditingController _serviceRemarkController = TextEditingController();
+  final TextEditingController _mechanicController = TextEditingController();
+
   XFile? _pickedImage;
   List<Map<String, dynamic>> selectedItems = [];
+  SparePartController sparePartController = SparePartController();
+  final double taxRate = 0.06;
 
+  final _currency = NumberFormat.currency(symbol: '\RM');
+  double get partsTotal {
+    return selectedItems.fold<double>(0.0, (sum, item) {
+      final qtyRaw = item['quantity'] ?? 0;
+      final priceRaw = item['price'] ?? 0;
+
+      final qty = qtyRaw is String ? int.tryParse(qtyRaw) ?? 0 : (qtyRaw as num).toInt();
+      final price = priceRaw is String ? double.tryParse(priceRaw) ?? 0.0 : (priceRaw as num).toDouble();
+
+      return sum + qty * price;
+    });
+  }
+
+  double get tax => partsTotal * taxRate;
+  double get grandTotal => partsTotal + tax;
+  bool _saving = false;
+  DateTime? _serviceDate;
+  final _serviceController = VehicleServiceController();
   Future<void> _pickImage() async {
     final ImagePicker picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: ImageSource.gallery);
@@ -46,6 +74,71 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
     super.dispose();
   }
 
+  Future<void> _onSave() async {
+
+    if (_serviceTypeController.text.trim().isEmpty ||
+        _mileageController.text.trim().isEmpty ||
+        selectedItems.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fill required fields.')),
+      );
+      return;
+    }
+
+    setState(() => _saving = true);
+
+    try {
+      final parts = selectedItems.map<VehicleService>((m) {
+        final qty = (m['quantity'] as num).toInt();
+        final price = (m['price'] as num).toDouble();
+        return VehicleService(
+          partName: m['partName'] ?? '-',
+          partId: m['partId'] ?? '-',
+          quantity: qty,
+          unitPrice: price,
+          lineTotal: qty * price,
+          sparePartDocId: m['sparePartDocId'],
+          stockAtService: m['quantity'],
+        );
+      }).toList();
+
+      final service = Service(
+        vehicleId: widget.vehicleId,
+        serviceType: _serviceTypeController.text.trim(),
+        serviceDate: _serviceDate!,
+        mileage: int.tryParse(_mileageController.text.trim()) ?? 0,
+        remarks: _serviceRemarkController.text.trim(),
+        parts: parts,
+        partsTotal: partsTotal,
+        taxRate: taxRate,
+        taxAmount: tax,
+        grandTotal: grandTotal,
+        mechanical:_mechanicController.text.trim(),
+      );
+
+      final file = _pickedImage == null ? null : File(_pickedImage!.path);
+
+      await _serviceController.addService(
+        service,
+        attachment: file,
+        decrementStock: true,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Service saved.')),
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -60,9 +153,6 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
           backgroundColor: Color(0xFF021036),
           automaticallyImplyLeading: false,
           leading: IconButton(
-            // borderColor: Colors.transparent,
-            // borderRadius: 30,
-            // borderWidth: 1,
             iconSize: 60,
             icon: Icon(
               Icons.arrow_back_rounded,
@@ -71,7 +161,6 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
             ),
             onPressed: () async {
               Navigator.pop(context);
-
             },
           ),
           title: Text(
@@ -130,8 +219,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                 ),
                                 SizedBox(height:8),
                                 TextFormField(
-                                  // controller: _model.textController1,
-                                  // focusNode: _model.textFieldFocusNode1,
+                                  controller:_serviceTypeController,
                                   autofocus: true,
                                   textCapitalization: TextCapitalization.words,
                                   textInputAction: TextInputAction.next,
@@ -215,41 +303,19 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                   children: [
                                     Expanded(
                                       child: TextFormField(
-                                        controller: _serviceTypeController,
+                                        controller: _serviceDateController,
                                         readOnly: true, // Prevent manual typing
                                         onTap: () async {
-                                          DateTime? pickedDate = await showDatePicker(
+                                          final picked = await showDatePicker(
                                             context: context,
                                             initialDate: DateTime.now(),
-                                            firstDate: DateTime(2025),
+                                            firstDate: DateTime(2000),
                                             lastDate: DateTime(2100),
                                           );
-
-                                          if (pickedDate != null) {
-                                            _serviceTypeController.text = "${pickedDate.day}/${pickedDate.month}/${pickedDate.year}";
-                                            // TimeOfDay? pickedTime = await showTimePicker(
-                                            //   context: context,
-                                            //   initialTime: TimeOfDay.now(),
-                                            // );
-                                            //
-                                            // if (pickedTime != null) {
-                                            //   // Combine date & time
-                                            //   final DateTime finalDateTime = DateTime(
-                                            //     pickedDate.year,
-                                            //     pickedDate.month,
-                                            //     pickedDate.day,
-                                            //     pickedTime.hour,
-                                            //     pickedTime.minute,
-                                            //   );
-                                            //
-                                            //   // Format as dd/MM/yyyy HH:mm
-                                            //   _serviceTypeController.text =
-                                            //   "${finalDateTime.day.toString().padLeft(2, '0')}/"
-                                            //       "${finalDateTime.month.toString().padLeft(2, '0')}/"
-                                            //       "${finalDateTime.year} "
-                                            //       "${pickedTime.hour.toString().padLeft(2, '0')}:"
-                                            //       "${pickedTime.minute.toString().padLeft(2, '0')}";
-                                            // }
+                                          if (picked != null) {
+                                            _serviceDate = picked;
+                                            _serviceDateController.text = DateFormat('dd/MM/yyyy').format(picked);
+                                            setState(() {});
                                           }
                                         },
                                         decoration: InputDecoration(
@@ -367,6 +433,86 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                           ),
                         ),
                         SizedBox(height:12),
+                        TextFormField(
+                          controller:_mechanicController,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.words,
+                          textInputAction: TextInputAction.next,
+                          obscureText: false,
+                          decoration: InputDecoration(
+                            hintText:
+                            'Mechanic Name',
+                            hintStyle: GoogleFonts.urbanist(
+                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                letterSpacing: 0.0,
+                                color: Color(0xFFA7B1B5),
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color:Color(0xFFE0E3E7),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: Color(0xFF4B39EF),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            errorBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: Color(0x00000000),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            focusedErrorBorder: OutlineInputBorder(
+                              borderSide: BorderSide(
+                                color: Color(0x00000000),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            filled: true,
+                            fillColor: Color(0xFFF1F4F8),
+                          ),
+                          style: GoogleFonts.urbanist(
+                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                              letterSpacing: 0.0,
+                              color: Colors.black,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          validator: (value) {
+                            // Your own validator logic
+                            if (value == null || value.isEmpty) {
+                              return 'Please enter text';
+                            }
+                            return null;
+                          },
+                          inputFormatters: [
+                            if (!(Platform.isAndroid || Platform.isIOS))
+                              TextInputFormatter.withFunction((oldValue, newValue) {
+                                String capitalized = newValue.text
+                                    .split(' ')
+                                    .map((word) => word.isEmpty
+                                    ? word
+                                    : word[0].toUpperCase() + word.substring(1))
+                                    .join(' ');
+                                return TextEditingValue(
+                                  text: capitalized,
+                                  selection: newValue.selection,
+                                );
+                              }),
+                          ],
+                        ),
+                        SizedBox(height:12),
                         Container(
                           width: double.infinity,
                           decoration: BoxDecoration(
@@ -405,25 +551,51 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           isScrollControlled: true,
                                           builder: (context) {
                                             return FutureBuilder<List<Map<String, dynamic>>>(
-                                              future: fetchSpareParts(),
+                                              future: sparePartController.fetchSpareParts(),
                                               builder: (context, snapshot) {
                                                 if (!snapshot.hasData) {
                                                   return const Center(child: CircularProgressIndicator());
                                                 }
-
                                                 final parts = snapshot.data!;
+                                                if (parts.isEmpty) {
+                                                  return const SizedBox(
+                                                    height: 280,
+                                                    child: Center(child: Text('No spare parts found.')),
+                                                  );
+                                                }
 
-                                                return ListView.builder(
-                                                  shrinkWrap: true,
-                                                  itemCount: parts.length,
-                                                  itemBuilder: (context, index) {
-                                                    final part = parts[index];
-                                                    return ListTile(
-                                                      title: Text(part['partsName'] ?? 'No Name'),
-                                                      subtitle: Text('Price: ${part['unitPrice'] ?? 'N/A'}'),
-                                                      onTap: () {
-                                                        Navigator.pop(context, part); // return selected part
-                                                      },
+                                                return DraggableScrollableSheet(
+                                                  expand: false,
+                                                  initialChildSize: 0.6,
+                                                  minChildSize: 0.4,
+                                                  maxChildSize: 0.95,
+                                                  builder: (_, controller) {
+                                                    return Material(
+                                                      color: Colors.white,
+                                                      child: ListView.builder(
+                                                        controller: controller,
+                                                        itemCount: parts.length,
+                                                        itemBuilder: (context, index) {
+                                                          final part = parts[index];
+                                                          return ListTile(
+                                                            leading: CircleAvatar(
+                                                              backgroundColor: const Color(0xFFE0E3E7),
+                                                              child: Text(
+                                                                (part['partName'] as String)
+                                                                    .trim()
+                                                                    .isNotEmpty
+                                                                    ? (part['partName'] as String).substring(0, 1).toUpperCase()
+                                                                    : '?',
+                                                              ),
+                                                            ),
+                                                            title: Text(part['partName'] ?? 'No Name'),
+                                                            subtitle: Text(
+                                                              'Part ID: ${part['partId'] ?? '-'}   •   Stock: ${part['quantity'] ?? 0}   •   \$${(part['price'] ?? 0).toStringAsFixed(2)}',
+                                                            ),
+                                                            onTap: () => Navigator.pop(context, part),
+                                                          );
+                                                        },
+                                                      ),
                                                     );
                                                   },
                                                 );
@@ -435,10 +607,13 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         if (selectedPart != null) {
                                           setState(() {
                                             selectedItems.add({
-                                              'name': selectedPart['partsName'],
-                                              'partNumber': selectedPart['partNo'],
-                                              'quantity': selectedPart['stock'],
-                                              'price': selectedPart['unitPrice'] ?? 0.0,
+                                              // 'id': selectedPart['id'],
+                                              'partName': selectedPart['partName'],
+                                              'partId': selectedPart['partId'],
+                                              'quantity': 1,
+                                              'stock': selectedPart['quantity'] ?? 0,
+                                              'price': (selectedPart['price'] ?? 0.0).toDouble(),
+                                              // 'imageUrl': selectedPart['imageUrl'],
                                             });
                                           });
                                         }
@@ -476,276 +651,211 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                 Container(
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: Color(0xFFF1F4F8),
+                                    color: const Color(0xFFF1F4F8),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Color(0xFFE0E3E7),
-                                      width: 1,
-                                    ),
+                                    border: Border.all(color: const Color(0xFFE0E3E7), width: 1),
                                   ),
                                   child: Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                          crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    padding: const EdgeInsets.all(12),
+                                    child: selectedItems.isEmpty
+                                        ? Center(
+                                      child: Text(
+                                        'No items added yet.',
+                                        style: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: const Color(0xFF57636C),
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                        : ListView.separated(
+                                      shrinkWrap: true,
+                                      physics: const NeverScrollableScrollPhysics(),
+                                      itemCount: selectedItems.length,
+                                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                      itemBuilder: (context, i) {
+                                        final item = selectedItems[i];
+                                        final inStock = (item['quantity'] ?? 0) > 0;
+                                        final qty = item['quantity'] as int;
+                                        final price = (item['price'] as double);
+                                        final lineTotal = price * qty;
+
+                                        return Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
+
+                                            if (item['imageUrl'] != null)
+                                              ClipRRect(
+                                                borderRadius: BorderRadius.circular(8),
+                                                child: Image.network(
+                                                  item['imageUrl'],
+                                                  width: 56,
+                                                  height: 56,
+                                                  fit: BoxFit.cover,
+                                                ),
+                                              )
+                                            else
+                                              const SizedBox(width: 0, height: 0),
+
+                                            if (item['imageUrl'] != null) const SizedBox(width: 10),
+
+                                            // Details
                                             Expanded(
                                               child: Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                crossAxisAlignment:
-                                                CrossAxisAlignment.start,
+                                                crossAxisAlignment: CrossAxisAlignment.start,
                                                 children: [
                                                   Text(
-                                                    'Engine Oil Filter',
+                                                    item['partName'] ?? '-',
                                                     style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
                                                         letterSpacing: 0.0,
                                                         color: Colors.black,
                                                         fontSize: 14,
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    'Part #: OF-2847',
-                                                    style: GoogleFonts.urbanist(
-                                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Color(0xFF57636C),
-                                                        fontSize: 16,
                                                         fontWeight: FontWeight.w600,
                                                       ),
                                                     ),
                                                   ),
-                                                  Padding(
-                                                    padding:
-                                                    EdgeInsetsDirectional
-                                                        .fromSTEB(
-                                                        0, 4, 0, 0),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                      MainAxisSize.max,
-                                                      children: [
-                                                        Container(
-                                                          decoration:
-                                                          BoxDecoration(
-                                                            color:Color(0xFF04A24C),
-                                                            borderRadius:
-                                                            BorderRadius.circular(12),
+                                                  Text(
+                                                    'Part ID: ${item['partId'] ?? '-'}',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                        letterSpacing: 0.0,
+                                                        color: const Color(0xFF57636C),
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w500,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 6),
+                                                  Row(
+                                                    children: [
+                                                      Container(
+                                                        decoration: BoxDecoration(
+                                                          color: inStock
+                                                              ? const Color(0xFF04A24C)
+                                                              : const Color(0xFFE21C3D),
+                                                          borderRadius: BorderRadius.circular(12),
+                                                        ),
+                                                        padding:
+                                                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                        child: Text(
+                                                          inStock ? 'In Stock' : 'Out of Stock',
+                                                          style: GoogleFonts.notoSans(
+                                                            textStyle: Theme.of(context)
+                                                                .textTheme
+                                                                .headlineMedium
+                                                                ?.copyWith(
+                                                              letterSpacing: 0.0,
+                                                              color: Colors.white,
+                                                              fontSize: 10,
+                                                              fontWeight: FontWeight.w600,
+                                                            ),
                                                           ),
-                                                          child: Padding(
-                                                            padding:
-                                                            EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
-                                                            child: Text(
-                                                              'In Stock',
-                                                              style: GoogleFonts.notoSans(
-                                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                                  letterSpacing: 0.0,
-                                                                  color: Colors.black,
-                                                                  fontSize: 10,
-                                                                  fontWeight: FontWeight.w500,
-                                                                ),
+                                                        ),
+                                                      ),
+                                                      const SizedBox(width: 10),
+
+                                                      Row(
+                                                        children: [
+                                                          IconButton(
+                                                            visualDensity: VisualDensity.compact,
+                                                            onPressed: qty > 1
+                                                                ? () => setState(() {
+                                                              item['quantity'] = qty - 1;
+                                                            })
+                                                                : null,
+                                                            icon: const Icon(Icons.remove, size: 18),
+                                                          ),
+                                                          Text(
+                                                            'Qty: $qty',
+                                                            style: GoogleFonts.urbanist(
+                                                              textStyle: Theme.of(context)
+                                                                  .textTheme
+                                                                  .headlineMedium
+                                                                  ?.copyWith(
+                                                                letterSpacing: 0.0,
+                                                                color: const Color(0xFF57636C),
+                                                                fontSize: 12,
+                                                                fontWeight: FontWeight.w600,
                                                               ),
                                                             ),
                                                           ),
-                                                        ),
-                                                        Text(
-                                                          'Qty: 1',
-                                                          style: GoogleFonts.urbanist(
-                                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                              letterSpacing: 0.0,
-                                                              color: Color(0xFF57636C),
-                                                              fontSize: 10,
-                                                              fontWeight: FontWeight.w500,
-                                                            ),
+                                                          IconButton(
+                                                            visualDensity: VisualDensity.compact,
+                                                            onPressed: () => setState(() {
+                                                              // (optional) cap by stock
+                                                              final cap = (item['stock'] ?? 999999) as int;
+                                                              if (qty < cap) item['quantity'] = qty + 1;
+                                                            }),
+                                                            icon: const Icon(Icons.add, size: 18),
                                                           ),
-                                                        ),
-                                                        SizedBox(width:8),
-                                                      ],
-                                                    ),
+                                                        ],
+                                                      ),
+                                                    ],
                                                   ),
                                                 ],
                                               ),
                                             ),
+
+                                            // price + remove
                                             Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment.end,
+                                              crossAxisAlignment: CrossAxisAlignment.end,
                                               children: [
                                                 Text(
-                                                  '\$24.99',
+                                                  '\$${price.toStringAsFixed(2)}',
                                                   style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                    textStyle: Theme.of(context)
+                                                        .textTheme
+                                                        .headlineMedium
+                                                        ?.copyWith(
                                                       letterSpacing: 0.0,
                                                       color: Colors.black,
-                                                      fontSize: 16,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Text(
+                                                  'Total: \$${lineTotal.toStringAsFixed(2)}',
+                                                  style: GoogleFonts.urbanist(
+                                                    textStyle: Theme.of(context)
+                                                        .textTheme
+                                                        .headlineMedium
+                                                        ?.copyWith(
+                                                      letterSpacing: 0.0,
+                                                      color: const Color(0xFF57636C),
+                                                      fontSize: 12,
                                                       fontWeight: FontWeight.w600,
                                                     ),
                                                   ),
                                                 ),
                                                 IconButton(
-                                                  icon: const Icon(
-                                                    Icons.close_rounded,
-                                                    color: Color(0xFFE21C3D),
-                                                    size: 16,
-                                                  ),
-                                                  onPressed: () {
-                                                    print('IconButton pressed ...');
-                                                  },
-                                                  iconSize: 24, // clickable size
+                                                  icon: const Icon(Icons.close_rounded,
+                                                      color: Color(0xFFE21C3D), size: 18),
+                                                  onPressed: () => setState(() => selectedItems.removeAt(i)),
+                                                  iconSize: 24,
                                                   padding: EdgeInsets.zero,
                                                   constraints: const BoxConstraints(),
-                                                )
+                                                ),
                                               ],
                                             ),
                                           ],
-                                        ),
-                                        SizedBox(height:12),
-                                      ],
+                                        );
+                                      },
                                     ),
                                   ),
                                 ),
                                 SizedBox(height:8),
-                                Container(
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFFF1F4F8),
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: Color(0xFFE0E3E7),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(12),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.max,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.max,
-                                          mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                          crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                          children: [
-                                            Expanded(
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    'Labor - Oil Change Service',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 16,
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    '1.5 hours @ \$85/hr',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Padding(
-                                                    padding:
-                                                    EdgeInsetsDirectional.fromSTEB(0, 4, 0, 0),
-                                                    child: Row(
-                                                      mainAxisSize:
-                                                      MainAxisSize.max,
-                                                      children: [
-                                                        Container(
-                                                          decoration:
-                                                          BoxDecoration(
-                                                            color: Color(0xFF4B39EF),
-                                                            borderRadius:
-                                                            BorderRadius.circular(12),
-                                                          ),
-                                                          child: Padding(
-                                                            padding:
-                                                            EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
-                                                            child: Text(
-                                                              'Service',
-                                                              style: GoogleFonts.notoSans(
-                                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                                  letterSpacing: 0.0,
-                                                                  color: Colors.black,
-                                                                  fontSize: 10,
-                                                                  fontWeight: FontWeight.w500,
-                                                                ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        SizedBox(width:8),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment.end,
-                                              children: [
-                                                Text(
-                                                  '\$127.50',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                      letterSpacing: 0.0,
-                                                      color: Colors.black,
-                                                      fontSize: 16,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                                Container(
-                                                  width: 24,
-                                                  height: 24,
-                                                  decoration: BoxDecoration(
-                                                    borderRadius: BorderRadius.circular(12),
-                                                    color: Colors.transparent, // matches FlutterFlow default
-                                                  ),
-                                                  child: IconButton(
-                                                    icon: const Icon(
-                                                      Icons.close_rounded,
-                                                      color: Color(0xFFE21C3D), // exact FlutterFlow color
-                                                      size: 16,
-                                                    ),
-                                                    onPressed: () {
-                                                      print('IconButton pressed ...');
-                                                    },
-                                                    padding: EdgeInsets.zero,
-                                                    constraints: const BoxConstraints(),
-                                                    splashRadius: 12, // ripple matches border radius
-                                                  ),
-                                                )
 
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(height:12),
-                                      ],
-                                    ),
-                                  ),
-                                ),
                                 SizedBox(height:16),
                               ],
                             ),
@@ -781,122 +891,65 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                 ),
                                 SizedBox(height:8),
                                 Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'Parts Total:',
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black, fontSize: 16, fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                     Text(
-                                      '\$70.98',
+                                      _currency.format(partsTotal), // or: money(partsTotal)
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black, fontSize: 16, fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                SizedBox(height:6),
+                                const SizedBox(height: 6),
                                 Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
-                                      'Labor Total:',
+                                      'Tax (6%):',
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black, fontSize: 16, fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                     Text(
-                                      '\$127.50',
+                                      _currency.format(tax), // or: money(tax)
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
+                                          color: Colors.black, fontSize: 16, fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                SizedBox(height:6),
+                                const Divider(thickness: 3, color: Color(0xFFE0E3E7)),
                                 Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      'Tax(6%):',
-                                      style: GoogleFonts.urbanist(
-                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      '\$16.87',
-                                      style: GoogleFonts.urbanist(
-                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Divider(
-                                  thickness: 3,
-                                  color: Color(0xFFE0E3E7),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'Total Cost:',
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w700,
+                                          color: Colors.black, fontSize: 20, fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),
                                     Text(
-                                      '\$215.35',
+                                      _currency.format(grandTotal), // or: money(grandTotal)
                                       style: GoogleFonts.urbanist(
                                         textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w700,
+                                          color: Colors.black, fontSize: 20, fontWeight: FontWeight.w700,
                                         ),
                                       ),
                                     ),
@@ -1123,38 +1176,42 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                           child: Padding(
                             padding:
                             EdgeInsetsDirectional.fromSTEB(30, 0, 30, 0),
-                            child: Container(
-                              height: 60,
-                              decoration: BoxDecoration(
-                                color: Color(0xFF2CA212),
-                                borderRadius: BorderRadius.circular(30),
-                              ),
-                              child: Padding(
-                                padding: EdgeInsets.all(12),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
-                                      child: Icon(
-                                        Icons.save_rounded,
-                                        color:Colors.white,
-                                        size: 24,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Save Service Record',
-                                      style: GoogleFonts.notoSans(
-                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w600,
+                            child: InkWell(
+                              onTap: _saving ? null : _onSave,
+                              borderRadius: BorderRadius.circular(30),
+                              child: Container(
+                                height: 60,
+                                decoration: BoxDecoration(
+                                  color: Color(0xFF2CA212),
+                                  borderRadius: BorderRadius.circular(30),
+                                ),
+                                child: Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.max,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Padding(
+                                        padding: EdgeInsetsDirectional.fromSTEB(8, 0, 8, 0),
+                                        child: Icon(
+                                          Icons.save_rounded,
+                                          color:Colors.white,
+                                          size: 24,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      Text(
+                                        'Save Service Record',
+                                        style: GoogleFonts.notoSans(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Colors.black,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),

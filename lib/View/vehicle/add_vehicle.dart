@@ -7,13 +7,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import '../Controller/vehicle_controller.dart';
+import '../../Controller/vehicle_controller.dart';
 
 class VMAddVehicleWidget extends StatefulWidget {
   const VMAddVehicleWidget({super.key});
 
-  static String routeName = 'VM_addVehicle';
-  static String routePath = 'vMAddVehicle';
 
   @override
   State<VMAddVehicleWidget> createState() => _VMAddVehicleWidgetState();

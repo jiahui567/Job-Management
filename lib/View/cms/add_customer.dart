@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../Controller/customer_controller.dart';
+import '../../Controller/customer_controller.dart';
 
 class AddCustomerPage extends StatefulWidget {
   const AddCustomerPage({super.key});

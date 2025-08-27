@@ -7,7 +7,7 @@ import 'package:provider/provider.dart';
 import 'service_history.dart';
 import 'service_record.dart';
 import 'add_service.dart';
-import '../Controller/vehicle_controller.dart';
+import '../../Controller/vehicle_controller.dart';
 
 class VMVehicleDetailWidget extends StatefulWidget {
   final String docId;
@@ -30,6 +30,63 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
   @override
   void dispose() {
     super.dispose();
+  }
+
+  Future<void> showEditOwnerDialog(
+      BuildContext context, String customerId, Map<String, dynamic> customer) async {
+    final phoneController = TextEditingController(text: customer['phone']);
+    final emailController = TextEditingController(text: customer['email']);
+
+    await showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text("Edit Owner Contact"),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: phoneController,
+                decoration: InputDecoration(labelText: "Phone"),
+                keyboardType: TextInputType.phone,
+              ),
+              TextField(
+                controller: emailController,
+                decoration: InputDecoration(labelText: "Email"),
+                keyboardType: TextInputType.emailAddress,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text("Cancel"),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await FirebaseFirestore.instance
+                    .collection('customers')
+                    .doc(customerId)
+                    .update({
+                  "phone": phoneController.text.trim(),
+                  "email": emailController.text.trim(),
+                });
+
+                Navigator.pop(context);
+                setState(() {
+
+                });
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text("Owner info updated!")),
+                );
+              },
+              child: Text("Save"),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
@@ -75,19 +132,19 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
                   SizedBox(width:10),
-                  IconButton(
-                    // borderRadius: 20,
-                    iconSize: 40,
-                    color: Color(0xFF2ca212),
-                    icon: Icon(
-                      Icons.edit,
-                      color: Colors.white,
-                      size: 24,
-                    ),
-                    onPressed: () {
-                      print('IconButton pressed ...');
-                    },
-                  ),
+                  // IconButton(
+                  //   // borderRadius: 20,
+                  //   iconSize: 40,
+                  //   color: Color(0xFF2ca212),
+                  //   icon: Icon(
+                  //     Icons.edit,
+                  //     color: Colors.white,
+                  //     size: 24,
+                  //   ),
+                  //   onPressed: () {
+                  //
+                  //   },
+                  // ),
                   SizedBox(width: 10,),
                   IconButton(
                     // borderRadius: 20,
@@ -275,7 +332,7 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                                           style: GoogleFonts.urbanist(
                                             textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                               letterSpacing: 0.0,
-                                              color: Color(0xFF757575),
+                                              color: Colors.black,
                                               fontSize: 14,
                                               fontWeight: FontWeight.w500,
                                             ),
@@ -895,16 +952,27 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               mainAxisSize: MainAxisSize.max,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Owner Information',
-                                  style: GoogleFonts.urbanist(
-                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                      letterSpacing: 0.0,
-                                      color: Colors.black,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w700,
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children:[
+                                    Text(
+                                      'Owner Information',
+                                      style: GoogleFonts.urbanist(
+                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    IconButton(
+                                      icon: Icon(Icons.edit, color: Colors.blue),
+                                      onPressed: () {
+                                        showEditOwnerDialog(context, vehicle['customerId'], customer);
+                                      },
+                                    ),
+                                  ]
                                 ),
                                 SizedBox(height:10),
                                 Column(
@@ -1060,7 +1128,7 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                         onPressed: () async {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => const VMAddServiceWidget()),
+                            MaterialPageRoute(builder: (context) => VMAddServiceWidget(vehicleId:widget.docId ,)),
                           );
                         },
                         style: ElevatedButton.styleFrom(
@@ -1073,13 +1141,13 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                           ),
                         ),
                         child: Text(
-                          'Schedule Service',
+                          '+ Schedule Service',
                           style: GoogleFonts.urbanist(
                             textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
                               letterSpacing: 0.0,
-                              color: Colors.black,
+                              color: Colors.white,
                               fontSize: 14,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
