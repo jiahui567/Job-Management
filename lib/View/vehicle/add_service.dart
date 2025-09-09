@@ -198,6 +198,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Color(0xFF021036),
+                              width:2
                             ),
                           ),
                           child: Padding(
@@ -238,28 +239,28 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color:Color(0xFFE0E3E7),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0xFF4B39EF),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     errorBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0x00000000),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     focusedErrorBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0x00000000),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
@@ -379,7 +380,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           enabledBorder: OutlineInputBorder(
                                             borderSide: BorderSide(
                                               color:Color(0xFFE0E3E7),
-                                              width: 1,
+                                              width: 2,
                                             ),
                                             borderRadius:
                                             BorderRadius.circular(8),
@@ -387,7 +388,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           focusedBorder: OutlineInputBorder(
                                             borderSide: BorderSide(
                                               color:Color(0xFF4B39EF),
-                                              width: 1,
+                                              width: 2,
                                             ),
                                             borderRadius:
                                             BorderRadius.circular(8),
@@ -395,7 +396,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           errorBorder: OutlineInputBorder(
                                             borderSide: BorderSide(
                                               color: Color(0x00000000),
-                                              width: 1,
+                                              width: 2,
                                             ),
                                             borderRadius:
                                             BorderRadius.circular(8),
@@ -428,90 +429,91 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                   ],
                                 ),
                                 SizedBox(height:16),
+                                TextFormField(
+                                  controller:_mechanicController,
+                                  autofocus: true,
+                                  textCapitalization: TextCapitalization.words,
+                                  textInputAction: TextInputAction.next,
+                                  obscureText: false,
+                                  decoration: InputDecoration(
+                                    hintText:
+                                    'Mechanic Name',
+                                    hintStyle: GoogleFonts.urbanist(
+                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                        letterSpacing: 0.0,
+                                        color: Color(0xFFA7B1B5),
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color:Color(0xFFE0E3E7),
+                                        width: 2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: Color(0xFF4B39EF),
+                                        width: 2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    errorBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: Color(0x00000000),
+                                        width: 2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    focusedErrorBorder: OutlineInputBorder(
+                                      borderSide: BorderSide(
+                                        color: Color(0x00000000),
+                                        width: 1,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    filled: true,
+                                    fillColor: Color(0xFFF1F4F8),
+                                  ),
+                                  style: GoogleFonts.urbanist(
+                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                      letterSpacing: 0.0,
+                                      color: Colors.black,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  validator: (value) {
+                                    // Your own validator logic
+                                    if (value == null || value.isEmpty) {
+                                      return 'Please enter text';
+                                    }
+                                    return null;
+                                  },
+                                  inputFormatters: [
+                                    if (!(Platform.isAndroid || Platform.isIOS))
+                                      TextInputFormatter.withFunction((oldValue, newValue) {
+                                        String capitalized = newValue.text
+                                            .split(' ')
+                                            .map((word) => word.isEmpty
+                                            ? word
+                                            : word[0].toUpperCase() + word.substring(1))
+                                            .join(' ');
+                                        return TextEditingValue(
+                                          text: capitalized,
+                                          selection: newValue.selection,
+                                        );
+                                      }),
+                                  ],
+                                ),
                               ],
                             ),
                           ),
                         ),
                         SizedBox(height:12),
-                        TextFormField(
-                          controller:_mechanicController,
-                          autofocus: true,
-                          textCapitalization: TextCapitalization.words,
-                          textInputAction: TextInputAction.next,
-                          obscureText: false,
-                          decoration: InputDecoration(
-                            hintText:
-                            'Mechanic Name',
-                            hintStyle: GoogleFonts.urbanist(
-                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                letterSpacing: 0.0,
-                                color: Color(0xFFA7B1B5),
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color:Color(0xFFE0E3E7),
-                                width: 1,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: Color(0xFF4B39EF),
-                                width: 1,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            errorBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: Color(0x00000000),
-                                width: 1,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            focusedErrorBorder: OutlineInputBorder(
-                              borderSide: BorderSide(
-                                color: Color(0x00000000),
-                                width: 1,
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            filled: true,
-                            fillColor: Color(0xFFF1F4F8),
-                          ),
-                          style: GoogleFonts.urbanist(
-                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              letterSpacing: 0.0,
-                              color: Colors.black,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          validator: (value) {
-                            // Your own validator logic
-                            if (value == null || value.isEmpty) {
-                              return 'Please enter text';
-                            }
-                            return null;
-                          },
-                          inputFormatters: [
-                            if (!(Platform.isAndroid || Platform.isIOS))
-                              TextInputFormatter.withFunction((oldValue, newValue) {
-                                String capitalized = newValue.text
-                                    .split(' ')
-                                    .map((word) => word.isEmpty
-                                    ? word
-                                    : word[0].toUpperCase() + word.substring(1))
-                                    .join(' ');
-                                return TextEditingValue(
-                                  text: capitalized,
-                                  selection: newValue.selection,
-                                );
-                              }),
-                          ],
-                        ),
+
                         SizedBox(height:12),
                         Container(
                           width: double.infinity,
@@ -520,6 +522,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Color(0xFF021036),
+                              width:2
                             ),
                           ),
                           child: Padding(
@@ -968,6 +971,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Color(0xFF021036),
+                              width:2
                             ),
                           ),
                           child: Padding(
@@ -1007,21 +1011,21 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                     enabledBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0xFFE0E3E7),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     focusedBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0xFF4B39EF),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                     errorBorder: OutlineInputBorder(
                                       borderSide: BorderSide(
                                         color: Color(0x00000000),
-                                        width: 1,
+                                        width: 2,
                                       ),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
@@ -1082,6 +1086,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: Color(0xFF021036),
+                              width:2
                             ),
                           ),
                           child: Padding(

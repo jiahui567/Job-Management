@@ -74,6 +74,8 @@ class SparePartController {
           'partId': data['partId'] ?? '',
           'quantity': (data['quantity'] ?? 0),
           'price': (data['price'] ?? 0).toDouble(),
+          'category':data['category'] ?? '',
+          'department':data['department']??'',
           // 'imageUrl': data['imageUrl'],
         };
       }).toList();

@@ -24,7 +24,8 @@ class VehicleListWidget extends StatefulWidget {
 class _VehicleListWidgetState extends State<VehicleListWidget> {
   final vehicleService = VehicleService();
   final scaffoldKey = GlobalKey<ScaffoldState>();
-
+  final TextEditingController _searchController = TextEditingController();
+  String _search = '';
   @override
   void initState() {
     super.initState();
@@ -33,6 +34,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
 
   @override
   void dispose() {
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -93,9 +95,12 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                     children: [
                       Expanded(
                         child: TextFormField(
+                          controller: _searchController,
                           autofocus: false,
                           textInputAction: TextInputAction.search,
                           obscureText: false,
+                          onChanged: (val)=>setState(()=>_search = val.trim()),
+
                           decoration: InputDecoration(
                             hintText: 'Search vehicles...',
                             hintStyle: GoogleFonts.notoSans(
@@ -190,33 +195,52 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                         highlightColor: Colors.transparent,
                         child: Material(
                           color: Colors.transparent,
-                          elevation: 1,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
 
-                              child: FutureBuilder<List<Map<String, dynamic>>>(
-                                future: vehicleService.getVehiclesStream(),
+                              child: StreamBuilder<List<Map<String, dynamic>>>(
+                                stream: vehicleService.streamVehiclesWithCustomer(),
                                 builder: (context, snapshot) {
                                   if (!snapshot.hasData) {
                                     return Center(
                                       child: CircularProgressIndicator(),
                                     );
                                   }
-                                  final vehicles = snapshot.data!;
+                                  final all = snapshot.data!;
+                                  final term = _search.toLowerCase();
+
+                                  bool matches(String? s) =>
+                                      (s ?? '').toLowerCase().contains(term);
+
+                                  final list = term.isEmpty
+                                      ? all
+                                      : all.where((row) {
+                                    final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
+                                    final cus = (row['customer'] ?? {}) as Map<String, dynamic>;
+
+                                    return matches(vehicle['plateNumber']?.toString()) ||
+                                        matches(vehicle['model']?.toString()) ||
+                                        matches(vehicle['brand']?.toString()) ||
+                                        matches(vehicle['vin']?.toString()) ||
+                                        matches(cus['name']?.toString());
+                                  }).toList();
+
+                                  if (list.isEmpty) {
+                                    return const Center(child: Text('No results for your search.'));
+                                  }
                                   return ListView.builder(
                                     shrinkWrap: true,
                                     physics: NeverScrollableScrollPhysics(),
-                                    itemCount: vehicles.length,
+                                    itemCount: list.length,
                                     itemBuilder: (context, index) {
-                                      final vehicleData = vehicles[index]['vehicle'];
-                                      final customer = vehicles[index]['customer'];
+                                      final row = list[index];
+                                      final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
+                                      final customer = (row['customer'] ?? {}) as Map<String, dynamic>;
+                                      final docId = row['vehicleId'] as String;
 
-                                      final plateNumber = vehicleData['plateNumber'] ?? 'N/A';
-                                      final model = vehicleData['model'] ?? 'N/A';
-                                      final customerId = vehicleData['customerId'] ?? 'N/A';
-                                      final imageUrl = vehicleData['imageUrl'] ?? 'https://via.placeholder.com/80x60';
-                                      final docId = vehicles[index]['vehicleId'];
+                                      final plateNumber = vehicle['plateNumber'] ?? 'N/A';
+                                      final model = vehicle['model'] ?? 'N/A';
                                       return Container(
                                         width: double.infinity,
                                         margin: EdgeInsets.symmetric(vertical: 8),
@@ -225,7 +249,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                           borderRadius: BorderRadius.circular(12),
                                           border: Border.all(
                                             color: Color(0xFF233d4a),
-                                            width: 1,
+                                            width: 1.5,
                                           ),
                                         ),
                                         child: InkWell(

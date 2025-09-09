@@ -1,28 +1,41 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_flow/View/vehicle/service_record.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 
 class VMServiceHistoryWidget extends StatefulWidget {
-  const VMServiceHistoryWidget({super.key});
 
-  static String routeName = 'VM_serviceHistory';
-  static String routePath = 'vMServiceHistory';
+  final String vehicleId;
+  const VMServiceHistoryWidget({super.key,required this.vehicleId});
+
 
   @override
   State<VMServiceHistoryWidget> createState() => _VMServiceHistoryWidgetState();
 }
 
 class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
-  // late VMServiceHistoryModel _model;
-
+  final _dateFmt = DateFormat('MMM d, yyyy');
+  final _money = NumberFormat.currency(symbol: 'RM ');
   final scaffoldKey = GlobalKey<ScaffoldState>();
-
+  late final Future<DocumentSnapshot<Map<String, dynamic>>> _vehicleFuture;
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _servicesStream;
   @override
   void initState() {
     super.initState();
-    // _model = createModel(context, () => VMServiceHistoryModel());
+    _vehicleFuture = FirebaseFirestore.instance
+        .collection('vehicles')
+        .doc(widget.vehicleId)
+        .get();
+
+
+    _servicesStream = FirebaseFirestore.instance
+        .collection('services')
+        .where('vehicleId', isEqualTo: widget.vehicleId)
+        .orderBy('serviceDate', descending: true)
+        .snapshots();
   }
 
   @override
@@ -30,6 +43,228 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
     // _model.dispose();
 
     super.dispose();
+  }
+
+  Widget _infoCard({required String title, required List<String> subtitleLines}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF021036)),
+        boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        ...subtitleLines.map((s) => Text(s)).toList(),
+      ]),
+    );
+  }
+
+  Widget _vehicleCard(Map<String, dynamic> v) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF021036),width: 1.8),
+        boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 120,
+              height: 100,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE0E3E7),
+                borderRadius: BorderRadius.circular(12),
+                image: (v['imageUrl'] != null && (v['imageUrl'] as String).isNotEmpty)
+                    ? DecorationImage(
+                  image: NetworkImage(v['imageUrl']),
+                  fit: BoxFit.cover,
+                )
+                    : null,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(v['plateNumber'] ?? '-',
+                      style: GoogleFonts.urbanist(
+                        textStyle: TextStyle(
+                          color: Colors.black,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      )),
+                  const SizedBox(height: 4),
+                  Text('VIN: ${v['vin'] ?? '-'}',
+                      style: GoogleFonts.urbanist(
+                        textStyle: const TextStyle(
+                          color: Color(0xFF57636C),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )),
+                  const SizedBox(height: 4),
+                  Text('Mileage: ${v['mileage'] ?? '-'}',
+                      style: GoogleFonts.urbanist(
+                        textStyle: const TextStyle(
+                          color: Color(0xFF57636C),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      )),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${(v['year'] ?? '')} ${v['brand'] ?? ''} ${v['model'] ?? ''}'.trim(),
+                    style: GoogleFonts.urbanist(
+                      textStyle: const TextStyle(
+                        color: Color(0xFF57636C),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _serviceTile(BuildContext context, String serviceId, Map<String, dynamic> d) {
+    final String title = (d['serviceType'] ?? '-') as String;
+    final ts = d['serviceDate'];
+    final DateTime? dt = ts is Timestamp ? ts.toDate() : null;
+    final String dateStr = dt != null ? _dateFmt.format(dt) : '-';
+    final int mileage = (d['mileage'] ?? 0) is int ? d['mileage'] : int.tryParse('${d['mileage']}') ?? 0;
+    final double total = (d['grandTotal'] ?? 0) is num ? (d['grandTotal'] as num).toDouble()
+        : double.tryParse('${d['grandTotal']}') ?? 0.0;
+
+    return InkWell(
+      onTap: () {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => VMServiceRecordWidget(serviceId: serviceId,)));
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFFFAF6F4),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF35252F),width: 1.8),
+          boxShadow: const [BoxShadow(blurRadius: 4, color: Color(0x0D000000), offset: Offset(0, 1))],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              // left text
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: GoogleFonts.urbanist(
+                          textStyle: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )),
+                    const SizedBox(height: 4),
+                    Text(dateStr,
+                        style: GoogleFonts.urbanist(
+                          textStyle: const TextStyle(
+                            color: Color(0xFF57636C),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        const Icon(Icons.speed, size: 16, color: Color(0xFF4B39EF)),
+                        const SizedBox(width: 6),
+                        Text('Mileage: $mileage',
+                            style: GoogleFonts.urbanist(
+                              textStyle: const TextStyle(
+                                color: Color(0xFF57636C),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )),
+                        const SizedBox(width: 12),
+                        const Icon(Icons.attach_money, size: 16, color: Color(0xFF04A24C)),
+                        const SizedBox(width: 6),
+                        Text(_money.format(total),
+                            style: GoogleFonts.urbanist(
+                              textStyle: const TextStyle(
+                                color: Color(0xFF57636C),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            )),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFF57636C)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fallbackClientSortList(BuildContext context) {
+    return FutureBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      future: FirebaseFirestore.instance
+          .collection('services')
+          .where('vehicleId', isEqualTo: widget.vehicleId)
+          .limit(200)
+          .get(),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        final docs = (snap.data?.docs ?? []).toList()
+          ..sort((a, b) {
+            final da = (a.data()['serviceDate'] as Timestamp?)?.toDate() ?? DateTime(0);
+            final db = (b.data()['serviceDate'] as Timestamp?)?.toDate() ?? DateTime(0);
+            return db.compareTo(da);
+          });
+        if (docs.isEmpty) {
+          return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF021036)),
+            boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+          ),
+          padding: const EdgeInsets.all(20),
+          child: const Text('No service records found.'),
+        );
+        }
+
+        return ListView.separated(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: docs.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, i) => _serviceTile(context, docs[i].id, docs[i].data()),
+        );
+      },
+    );
   }
 
   @override
@@ -82,148 +317,32 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                     mainAxisSize: MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(height:16),
+                      const SizedBox(height:16),
                       Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                        child: Container(
-                          width: double.infinity,
-                          decoration: BoxDecoration(
-                            color:Colors.white,
-                            boxShadow: [
-                              BoxShadow(
-                                blurRadius: 8,
-                                color: Color(0x1A000000),
-                                offset: Offset(
-                                  0.0,
-                                  2,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                          future: _vehicleFuture,
+                          builder: (context, snap) {
+                            if (snap.connectionState == ConnectionState.waiting) {
+                              return Container(
+                                height: 120,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFF021036)),
+                                  boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
                                 ),
-                              )
-                            ],
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Color(0xFF021036),
-                            ),
-                          ),
-                          child: Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.max,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment:
-                                  MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Expanded(
-                                      child: Column(
-                                        mainAxisSize: MainAxisSize.max,
-                                        crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                        children: [
-                                          Padding(
-                                            padding:
-                                            EdgeInsetsDirectional.fromSTEB(0, 0, 0, 8),
-                                            child: Text(
-                                              'ABC 1234',
-                                              style: GoogleFonts.urbanist(
-                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                  letterSpacing: 0.0,
-                                                  color: Colors.black,
-                                                  fontSize: 22,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding:
-                                            EdgeInsetsDirectional.fromSTEB(0, 0, 0, 4),
-                                            child: Text(
-                                              'VIN: 123456789',
-                                              style: GoogleFonts.urbanist(
-                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                  letterSpacing: 0.0,
-                                                  color: Color(0xFF57636C),
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Padding(
-                                            padding:
-                                            EdgeInsetsDirectional.fromSTEB(0, 0, 0, 4),
-                                            child: Text(
-                                              'Mileage: 45,230 miles',
-                                              style: GoogleFonts.urbanist(
-                                                textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                  letterSpacing: 0.0,
-                                                  color: Color(0xFF57636C),
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          Text(
-                                            '2023 Toyota Camry',
-                                            style: GoogleFonts.urbanist(
-                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                letterSpacing: 0.0,
-                                                color: Color(0xFF57636C),
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      width: 120,
-                                      height: 100,
-                                      decoration: BoxDecoration(
-                                        color: Color(0xFFE0E3E7),
-                                        image: DecorationImage(
-                                          fit: BoxFit.cover,
-                                          image: Image.network(
-                                            'https://images.unsplash.com/photo-1731258941270-532fff19652d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w0NTYyMDF8MHwxfHJhbmRvbXx8fHx8fHx8fDE3NTMxOTc2NDl8&ixlib=rb-4.1.0&q=80&w=1080',
-                                          ).image,
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Padding(
-                                  padding: EdgeInsetsDirectional.fromSTEB(0, 10, 0, 0),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Align(
-                                        alignment: AlignmentDirectional(0, 0),
-                                        child: Text(
-                                          'Last Service: Dec 15, 2023',
-                                          style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Color(0xFF57636C),
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                child: const Center(child: CircularProgressIndicator()));
+                            }
+                            if (!snap.hasData || !snap.data!.exists) {
+                              return _infoCard(
+                                title: 'Vehicle not found',
+                                subtitleLines: const ['Please go back and retry.'],
+                              );
+                            }
+                            final v = snap.data!.data()!;
+                            return _vehicleCard(v);
+                          },
                         ),
                       ),
                       Padding(
@@ -241,294 +360,48 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                         ),
                       ),
                       Padding(
-                        padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                        child: ListView(
-                          padding: EdgeInsets.zero,
-                          primary: false,
-                          shrinkWrap: true,
-                          scrollDirection: Axis.vertical,
-                          children: [
-                            Padding(
-                              padding:
-                              EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                              child: InkWell(
-                                splashColor: Colors.transparent,
-                                focusColor: Colors.transparent,
-                                hoverColor: Colors.transparent,
-                                highlightColor: Colors.transparent,
-                                onTap: () async {
-                                  // context.pushNamed(VMServiceRecordWidget.routeName);
-                                },
-                                child: Container(
-                                  width: double.infinity,
-                                  decoration: BoxDecoration(
-                                    color: Color(0xFFFAF6F4),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        blurRadius: 4,
-                                        color: Color(0x0D000000),
-                                        offset: Offset(0.0, 1,),
-                                      )
-                                    ],
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: Color(0xFF35252F),
-                                    ),
-                                  ),
-                                  child: Padding(
-                                    padding: EdgeInsets.all(16),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                      crossAxisAlignment:
-                                      CrossAxisAlignment.center,
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.max,
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                            children: [
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(0, 0, 0, 4),
-                                                child: Text(
-                                                  'Oil Change & Filter Replacement',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                      letterSpacing: 0.0,
-                                                      color: Colors.black,
-                                                      fontSize: 16,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding: EdgeInsetsDirectional
-                                                    .fromSTEB(0, 0, 0, 4),
-                                                child: Text(
-                                                  'December 15, 2023',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                      letterSpacing: 0.0,
-                                                      color: Color(0xFF57636C),
-                                                      fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                children: [
-                                                  Row(
-                                                    mainAxisSize:
-                                                    MainAxisSize.max,
-                                                    children: [
-                                                      SizedBox(width:4),
-                                                      Icon(
-                                                        Icons.location_on,
-                                                        color:Color(0xFF4B39EF),
-                                                        size: 16,
-                                                      ),
-                                                      SizedBox(width:4),
-                                                      Text(
-                                                        'AutoCare Plus',
-                                                        style: GoogleFonts.urbanist(
-                                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                            letterSpacing: 0.0,
-                                                            color: Color(0xFF57636C),
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.w700,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      SizedBox(width:4),
-                                                    ],
-                                                  ),
-                                                  Row(
-                                                    mainAxisSize:
-                                                    MainAxisSize.max,
-                                                    children: [
-                                                      SizedBox(width:4),
-                                                      Icon(
-                                                        Icons.attach_money,
-                                                        color:Color(0xFF04A24C),
-                                                        size: 16,
-                                                      ),
-                                                      SizedBox(width:4),
-                                                      Text(
-                                                        'RM 89.99',
-                                                        style: GoogleFonts.urbanist(
-                                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                            letterSpacing: 0.0,
-                                                            color: Color(0xFF57636C),
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.w700,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      SizedBox(width:4),
-                                                    ],
-                                                  ),
-                                                  SizedBox(width:16),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.chevron_right_rounded,
-                                          color: Color(0xFF57636C),
-                                          size: 24,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SizedBox(height:10),
-                            Padding(
-                              padding:
-                              EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                              child: Container(
-                                width: double.infinity,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: _servicesStream,
+                          builder: (context, snap) {
+                            if (snap.connectionState == ConnectionState.waiting) {
+                              return const Padding(
+                                padding: EdgeInsets.all(24),
+                                child: Center(child: CircularProgressIndicator()),
+                              );
+                            }
+
+                            // If the index is missing or still building, show a fallback (client-side sort).
+                            if (snap.hasError) {
+                              return _fallbackClientSortList(context);
+                            }
+
+                            final docs = snap.data?.docs ?? [];
+                            if (docs.isEmpty) {
+                              return Container(
                                 decoration: BoxDecoration(
-                                  color: Color(0xFFFAF6F4),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      blurRadius: 4,
-                                      color: Color(0x0D000000),
-                                      offset: Offset(
-                                        0.0,
-                                        1,
-                                      ),
-                                    )
-                                  ],
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Color(0xFF35252F),
-                                  ),
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFF021036)),
+                                  boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
                                 ),
-                                child: Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                    CrossAxisAlignment.center,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.max,
-                                          crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                          children: [
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(0, 0, 0, 4),
-                                              child: Text(
-                                                'Brake Pad Replacement',
-                                                style: GoogleFonts.urbanist(
-                                                  textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Colors.black,
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            Padding(
-                                              padding: EdgeInsetsDirectional
-                                                  .fromSTEB(0, 0, 0, 4),
-                                              child: Text(
-                                                'November 8, 2023',
-                                                style: GoogleFonts.urbanist(
-                                                  textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Color(0xFF57636C),
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                            Row(
-                                              mainAxisSize: MainAxisSize.max,
-                                              children: [
-                                                Row(
-                                                  mainAxisSize:
-                                                  MainAxisSize.max,
-                                                  children: [
-                                                    SizedBox(width:4),
-                                                    Icon(
-                                                      Icons.location_on,
-                                                      color:Color(0xFF4B39EF),
-                                                      size: 16,
-                                                    ),
-                                                    SizedBox(width:4),
-                                                    Text(
-                                                      'Precision Auto',
-                                                      style: GoogleFonts.urbanist(
-                                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(0xFF57636C),
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.w600,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    SizedBox(width:4),
-                                                  ],
-                                                ),
-                                                Row(
-                                                  mainAxisSize:
-                                                  MainAxisSize.max,
-                                                  children: [
-                                                    SizedBox(width:4),
-                                                    Icon(
-                                                      Icons.attach_money,
-                                                      color:Color(0xFF04A24C),
-                                                      size: 16,
-                                                    ),
-                                                    SizedBox(width:4),
-                                                    Text(
-                                                      'RM 245.50',
-                                                      style: GoogleFonts.urbanist(
-                                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(0xFF57636C),
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.w700,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    SizedBox(width:4),
-                                                  ],
-                                                ),
-                                                SizedBox(width:16),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: Color(0xFF57636C),
-                                        size: 24,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            SizedBox(height:12),
-                          ],
+                                padding: const EdgeInsets.all(20),
+                                child: const Text('No service records found.'),
+                              );
+                            }
+
+                            return ListView.separated(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: docs.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              itemBuilder: (context, i) {
+                                final data = docs[i].data();
+                                final id = docs[i].id;
+                                return _serviceTile(context, id, data);
+                              },
+                            );
+                          },
                         ),
                       ),
                       SizedBox(height:12),

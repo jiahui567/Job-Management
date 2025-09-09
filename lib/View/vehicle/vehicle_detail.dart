@@ -1,5 +1,4 @@
 import 'dart:ui';
-// import '/index.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -8,20 +7,29 @@ import 'service_history.dart';
 import 'service_record.dart';
 import 'add_service.dart';
 import '../../Controller/vehicle_controller.dart';
+import 'package:intl/intl.dart';
 
 class VMVehicleDetailWidget extends StatefulWidget {
   final String docId;
 
-  const VMVehicleDetailWidget({Key? key, required this.docId}) : super(key: key);
+  const VMVehicleDetailWidget({super.key, required this.docId});
 
   @override
   State<VMVehicleDetailWidget> createState() => _VMVehicleDetailWidgetState();
 }
 
 class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
-
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final vehicleService = VehicleService();
+  final dateFmt = DateFormat('MMM d, yyyy');
+  final milesFmt = NumberFormat.decimalPattern();
+  Stream<QuerySnapshot<Map<String, dynamic>>> get _latest3Services =>
+      FirebaseFirestore.instance
+          .collection('services')
+          .where('vehicleId', isEqualTo: widget.docId)
+          .orderBy('serviceDate', descending: true)
+          .limit(3)
+          .snapshots();
   @override
   void initState() {
     super.initState();
@@ -33,7 +41,10 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
   }
 
   Future<void> showEditOwnerDialog(
-      BuildContext context, String customerId, Map<String, dynamic> customer) async {
+    BuildContext context,
+    String customerId,
+    Map<String, dynamic> customer,
+  ) async {
     final phoneController = TextEditingController(text: customer['phone']);
     final emailController = TextEditingController(text: customer['email']);
 
@@ -41,7 +52,9 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
       context: context,
       builder: (context) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text("Edit Owner Contact"),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -69,17 +82,15 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                     .collection('customers')
                     .doc(customerId)
                     .update({
-                  "phone": phoneController.text.trim(),
-                  "email": emailController.text.trim(),
-                });
+                      "phone": phoneController.text.trim(),
+                      "email": emailController.text.trim(),
+                    });
 
                 Navigator.pop(context);
-                setState(() {
-
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text("Owner info updated!")),
-                );
+                setState(() {});
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text("Owner info updated!")));
               },
               child: Text("Save"),
             ),
@@ -102,8 +113,8 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
         appBar: AppBar(
           backgroundColor: Color(0xFF021036),
           automaticallyImplyLeading: false,
-          leading:IconButton(
-            iconSize:60,
+          leading: IconButton(
+            iconSize: 60,
             icon: Icon(
               Icons.arrow_back_rounded,
               color: Color(0xFFfaf6f4),
@@ -131,21 +142,9 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                 mainAxisSize: MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.start,
                 children: [
-                  SizedBox(width:10),
-                  // IconButton(
-                  //   // borderRadius: 20,
-                  //   iconSize: 40,
-                  //   color: Color(0xFF2ca212),
-                  //   icon: Icon(
-                  //     Icons.edit,
-                  //     color: Colors.white,
-                  //     size: 24,
-                  //   ),
-                  //   onPressed: () {
-                  //
-                  //   },
-                  // ),
-                  SizedBox(width: 10,),
+                  SizedBox(width: 10),
+
+                  SizedBox(width: 10),
                   IconButton(
                     // borderRadius: 20,
                     iconSize: 40,
@@ -160,18 +159,23 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                         context: context,
                         builder: (context) => AlertDialog(
                           title: Text('Confirm Delete'),
-                          content: Text('Are you sure you want to delete this vehicle?'),
+                          content: Text(
+                            'Are you sure you want to delete this vehicle?',
+                          ),
                           actions: [
                             TextButton(
                               child: Text('Cancel'),
                               onPressed: () => Navigator.pop(context, false),
                             ),
                             TextButton(
-                              child: Text('Delete',style: TextStyle(color: Colors.red),),
+                              child: Text(
+                                'Delete',
+                                style: TextStyle(color: Colors.red),
+                              ),
                               onPressed: () {
                                 vehicleService.deleteVehicle(widget.docId);
                                 Navigator.pop(context, true);
-                                },
+                              },
                             ),
                           ],
                         ),
@@ -186,17 +190,17 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
           elevation: 2,
         ),
         body: FutureBuilder<Map<String, dynamic>>(
-            future: vehicleService.getVehicleDetail(widget.docId),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (!snapshot.hasData) {
-                return const Center(child: Text("Vehicle not found"));
-              }
+          future: vehicleService.getVehicleDetail(widget.docId),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: Text("Vehicle not found"));
+            }
 
-              final vehicle = snapshot.data!['vehicle'];
-              final customer = snapshot.data!['customer'];
+            final vehicle = snapshot.data!['vehicle'];
+            final customer = snapshot.data!['customer'];
             return SafeArea(
               top: true,
               child: Container(
@@ -215,16 +219,11 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               BoxShadow(
                                 blurRadius: 4,
                                 color: Color(0x33000000),
-                                offset: Offset(
-                                  0,
-                                  2,
-                                ),
-                              )
+                                offset: Offset(0, 2),
+                              ),
                             ],
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Color(0xFF021036),
-                            ),
+                            border: Border.all(color: Color(0xFF021036),width:2),
                           ),
                           child: Padding(
                             padding: EdgeInsets.all(16),
@@ -232,13 +231,12 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               mainAxisSize: MainAxisSize.max,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SizedBox(width:16),
-            
+                                SizedBox(width: 16),
+
                                 Row(
                                   mainAxisSize: MainAxisSize.max,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-            
                                     Container(
                                       width: 80,
                                       height: 80,
@@ -257,24 +255,26 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                                     ),
                                   ],
                                 ),
-                                SizedBox(width:16),
-            
+                                SizedBox(width: 16),
+
                                 Center(
                                   child: Text(
-                                      "${vehicle['plateNumber']}",
+                                    "${vehicle['plateNumber']}",
                                     textAlign: TextAlign.center,
-                                    style:  GoogleFonts.urbanist(
-                                      textStyle: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                        letterSpacing: 0.0,
-                                        color: Colors.black,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                    style: GoogleFonts.urbanist(
+                                      textStyle: Theme.of(context)
+                                          .textTheme
+                                          .headlineSmall
+                                          ?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Colors.black,
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                     ),
                                   ),
                                 ),
-                                SizedBox(width:16),
-                                
+                                SizedBox(width: 16),
                               ],
                             ),
                           ),
@@ -290,16 +290,11 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               BoxShadow(
                                 blurRadius: 8,
                                 color: Color(0x1A4CAF50),
-                                offset: Offset(
-                                  0.0,
-                                  2,
-                                ),
-                              )
+                                offset: Offset(0.0, 2),
+                              ),
                             ],
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Color(0xFF021036),
-                            ),
+                            border: Border.all(color: Color(0xFF021036),width: 2),
                           ),
                           child: Padding(
                             padding: EdgeInsets.all(16),
@@ -310,281 +305,324 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                                 Text(
                                   'Vehicle Information',
                                   style: GoogleFonts.urbanist(
-                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                      letterSpacing: 0.0,
-                                      color: Colors.black,
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                    textStyle: Theme.of(context)
+                                        .textTheme
+                                        .headlineMedium
+                                        ?.copyWith(
+                                          letterSpacing: 0.0,
+                                          color: Colors.black,
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                   ),
                                 ),
                                 Column(
                                   mainAxisSize: MainAxisSize.max,
                                   children: [
-                                    SizedBox(height:16),
+                                    SizedBox(height: 16),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Make',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w500,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w500,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['brand']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Color(0xFF021036),
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFF021036),
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Model',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['model']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Year',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['year']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'VIN',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['vin']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'License Plate',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['plateNumber']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Mileage',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['mileage']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
+
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Color',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${vehicle['color']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:16),
-            
+                                    SizedBox(height: 16),
                                   ],
                                 ),
-                                SizedBox(height:20),
-            
+                                SizedBox(height: 20),
                               ],
                             ),
                           ),
@@ -600,16 +638,11 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               BoxShadow(
                                 blurRadius: 8,
                                 color: Color(0x1A4CAF50),
-                                offset: Offset(
-                                  0.0,
-                                  2,
-                                ),
-                              )
+                                offset: Offset(0.0, 2),
+                              ),
                             ],
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Color(0xFF021036),
-                            ),
+                            border: Border.all(color: Color(0xFF021036),width: 2),
                           ),
                           child: Padding(
                             padding: EdgeInsets.all(16),
@@ -619,307 +652,220 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               children: [
                                 Row(
                                   mainAxisSize: MainAxisSize.max,
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Text(
                                       'Service History',
                                       style: GoogleFonts.urbanist(
-                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w600,
-                                        ),
+                                        textStyle: Theme.of(context)
+                                            .textTheme
+                                            .headlineMedium
+                                            ?.copyWith(
+                                              letterSpacing: 0.0,
+                                              color: Colors.black,
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                       ),
                                     ),
                                     ElevatedButton(
                                       onPressed: () {
                                         Navigator.push(
                                           context,
-                                          MaterialPageRoute(builder: (context) => const VMServiceHistoryWidget()),
+                                          MaterialPageRoute(
+                                            builder: (context) =>
+                                                VMServiceHistoryWidget(vehicleId: widget.docId),
+                                          ),
                                         );
                                       },
                                       style: ElevatedButton.styleFrom(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                        backgroundColor: const Color(0xFF00C853), // Replace with your vibrantGreen color
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        backgroundColor: const Color(
+                                          0xFF2CA212,
+                                        ),
                                         elevation: 0,
                                         shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          side: BorderSide(color: Colors.transparent),
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          side: BorderSide(
+                                            color: Colors.transparent,
+                                          ),
                                         ),
                                       ),
                                       child: Text(
                                         'View All',
-                                        style: GoogleFonts.urbanist( // Replace with your desired font
-                                          color: const Color(0xFFFFF8E1), // Replace with your floralWhite color
+                                        style: GoogleFonts.urbanist(
+                                          // Replace with your desired font
+                                          color: const Color(
+                                            0xFFFFF8E1,
+                                          ), // Replace with your floralWhite color
                                           fontSize: 12, // match with bodySmall
                                           letterSpacing: 0.0,
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                     ),
-            
                                   ],
                                 ),
-                                Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  children: [
-                                    Padding(
-                                      padding: EdgeInsets.all(16),
-                                      child: InkWell(
-                                        splashColor: Colors.transparent,
-                                        focusColor: Colors.transparent,
-                                        hoverColor: Colors.transparent,
-                                        highlightColor: Colors.transparent,
-            
-                                        onTap: () async {
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(builder: (context) => const VMServiceRecordWidget()),
-                                          );
-                                        },
-                                        child: Container(
-                                          width: double.infinity,
-                                          decoration: BoxDecoration(
-                                            color:Color(0xFFefecec),
-                                            borderRadius: BorderRadius.circular(12),
-                                          ),
-                                          child: Padding(
-                                            padding: EdgeInsets.all(16),
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                              children: [
-                                                SizedBox(height:8),
-            
-                                                Row(
-                                                  mainAxisSize: MainAxisSize.max,
-                                                  mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
+                                StreamBuilder<QuerySnapshot>(
+                                  stream: _latest3Services,
+                                  builder: (context, snap) {
+                                    if (snap.connectionState ==
+                                        ConnectionState.waiting) {
+                                      return const Padding(
+                                        padding: EdgeInsets.all(24),
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      );
+                                    }
+                                    if (!snap.hasData ||
+                                        snap.data!.docs.isEmpty) {
+                                      return const Padding(
+                                        padding: EdgeInsets.all(24),
+                                        child: Text(
+                                          'No recent service records.',
+                                        ),
+                                      );
+                                    }
+
+                                    final docs = snap.data!.docs;
+
+                                    return Column(
+                                      mainAxisSize: MainAxisSize.max,
+                                      children: docs.map((doc) {
+                                        final data =
+                                            doc.data() as Map<String, dynamic>;
+                                        final serviceType =
+                                            (data['serviceType'] ?? '-')
+                                                as String;
+                                        final mileage =
+                                            (data['mileage'] ?? 0) as int;
+                                        final ts = data['serviceDate'];
+                                        final DateTime? serviceDate =
+                                            ts is Timestamp
+                                            ? ts.toDate()
+                                            : null;
+
+                                        return Padding(
+                                          padding: const EdgeInsets.all(16),
+                                          child: InkWell(
+                                            onTap: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (_) =>
+                                                      VMServiceRecordWidget(serviceId: doc.id,),
+                                                ),
+                                              );
+                                            },
+                                            child: Container(
+                                              width: double.infinity,
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFFB5BABA),
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(
+                                                  16,
+                                                ),
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
                                                   children: [
-                                                    Text(
-                                                      'Oil Change Service',
-                                                      style: GoogleFonts.urbanist(
-                                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.w600,
+                                                    const SizedBox(height: 5),
+                                                    Row(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment
+                                                              .spaceBetween,
+                                                      children: [
+                                                        Text(
+                                                          serviceType,
+                                                          style: Theme.of(context)
+                                                              .textTheme
+                                                              .titleMedium
+                                                              ?.copyWith(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                                color: Colors
+                                                                    .black,
+                                                            fontSize: 18,
+                                                              ),
                                                         ),
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      'Dec 15, 2023',
-                                                      style: GoogleFonts.urbanist(
-                                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight: FontWeight.w600,
+                                                        Text(
+                                                          serviceDate != null
+                                                              ? dateFmt.format(
+                                                                  serviceDate,
+                                                                )
+                                                              : '-',
+                                                          style: Theme.of(context)
+                                                              .textTheme
+                                                              .titleMedium
+                                                              ?.copyWith(
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w600,
+                                                                color: Colors
+                                                                    .black,
+                                                            fontSize: 16,
+                                                              ),
                                                         ),
-                                                      ),
+                                                      ],
                                                     ),
+                                                    Divider(thickness: 1,),
+                                                    const SizedBox(height: 8),
+                                                    Text(
+                                                      'Mileage: ${milesFmt.format(mileage)} miles',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodyMedium
+                                                          ?.copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                            color: Color(0xFF616161),
+                                                          ),
+                                                    ),
+                                                    const SizedBox(height: 8),
+                                                    if ((data['remarks'] ?? '')
+                                                        .toString()
+                                                        .trim()
+                                                        .isNotEmpty)
+                                                      Text(
+                                                        (data['remarks']
+                                                            as String),
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: Theme.of(context)
+                                                            .textTheme
+                                                            .bodyMedium
+                                                            ?.copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w600,
+                                                              color:
+                                                                  Color(0xFF616161),
+                                                            ),
+                                                      ),
                                                   ],
                                                 ),
-                                                SizedBox(height:8),
-            
-                                                Text(
-                                                  'Mileage: 14,850 miles',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                      letterSpacing: 0.0,
-                                                      color: Colors.black,
-                                                      fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                                SizedBox(height:8),
-            
-                                                Text(
-                                                  'Next service due at 18,000 miles',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                      letterSpacing: 0.0,
-                                                      color: Colors.black,
-                                                      fontSize: 14,
-                                                      fontWeight: FontWeight.w600,
-                                                    ),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.all(16),
-                                      child: Container(
-                                        width: double.infinity,
-                                        decoration: BoxDecoration(
-                                          color: Color(0xFFefecec),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.max,
-                                          children: [
-                                            Padding(
-                                              padding: EdgeInsets.all(16),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                                children: [
-                                                  SizedBox(height:8),
-            
-                                                  Row(
-                                                    mainAxisSize: MainAxisSize.max,
-                                                    mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                    children: [
-                                                      Text(
-                                                        'Tire Rotation',
-                                                        style: GoogleFonts.urbanist(
-                                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                            letterSpacing: 0.0,
-                                                            color: Colors.black,
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      Text(
-                                                        'Nov 8, 2023',
-                                                        style: GoogleFonts.urbanist(
-                                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                            letterSpacing: 0.0,
-                                                            color: Colors.black,
-                                                            fontSize: 14,
-                                                            fontWeight: FontWeight.w600,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  SizedBox(height:8),
-            
-                                                  Text(
-                                                    'Mileage: 13,200 miles',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 14,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  SizedBox(height:8),
-                                                  Text(
-                                                    'All tires rotated and balanced',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 14,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
                                               ),
                                             ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.all(16),
-                                      child: Container(
-                                        width: double.infinity,
-                                        decoration: BoxDecoration(
-                                          color: Color(0xFFefecec),
-                                          borderRadius: BorderRadius.circular(12),
-                                        ),
-                                        child: Padding(
-                                          padding: EdgeInsets.all(16),
-                                          child: Column(
-                                            mainAxisSize: MainAxisSize.max,
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                            children: [
-                                              SizedBox(height:8),
-            
-                                              Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                                children: [
-                                                  Text(
-                                                    'Annual Inspection',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 14,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    'Sep 22, 2023',
-                                                    style: GoogleFonts.urbanist(
-                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                        letterSpacing: 0.0,
-                                                        color: Colors.black,
-                                                        fontSize: 14,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                              SizedBox(height:8),
-            
-                                              Text(
-                                                'Mileage: 11,450 miles',
-                                                style: GoogleFonts.urbanist(
-                                                  textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Colors.black,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(height:8),
-            
-                                              Text(
-                                                'Passed all safety inspections',
-                                                style: GoogleFonts.urbanist(
-                                                  textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Colors.black,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                              SizedBox(height:8),
-            
-                                            ],
                                           ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+                                        );
+                                      }).toList(),
+                                    );
+                                  },
                                 ),
-                                SizedBox(height:20),
-            
+
+                                SizedBox(height: 20),
                               ],
                             ),
                           ),
@@ -935,16 +881,11 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               BoxShadow(
                                 blurRadius: 4,
                                 color: Color(0x33000000),
-                                offset: Offset(
-                                  0,
-                                  2,
-                                ),
-                              )
+                                offset: Offset(0, 2),
+                              ),
                             ],
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Color(0xFF021036),
-                            ),
+                            border: Border.all(color: Color(0xFF021036),width:2),
                           ),
                           child: Padding(
                             padding: EdgeInsets.all(16),
@@ -953,169 +894,207 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children:[
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
                                     Text(
                                       'Owner Information',
                                       style: GoogleFonts.urbanist(
-                                        textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                          letterSpacing: 0.0,
-                                          color: Colors.black,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                        textStyle: Theme.of(context)
+                                            .textTheme
+                                            .headlineMedium
+                                            ?.copyWith(
+                                              letterSpacing: 0.0,
+                                              color: Colors.black,
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.w700,
+                                            ),
                                       ),
                                     ),
                                     IconButton(
-                                      icon: Icon(Icons.edit, color: Colors.blue),
+                                      icon: Icon(
+                                        Icons.edit,
+                                        color: Colors.blue,
+                                      ),
                                       onPressed: () {
-                                        showEditOwnerDialog(context, vehicle['customerId'], customer);
+                                        showEditOwnerDialog(
+                                          context,
+                                          vehicle['customerId'],
+                                          customer,
+                                        );
                                       },
                                     ),
-                                  ]
+                                  ],
                                 ),
-                                SizedBox(height:10),
+                                SizedBox(height: 10),
                                 Column(
                                   mainAxisSize: MainAxisSize.max,
                                   children: [
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Owner Name',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${customer['name']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Phone',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${customer['phone']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Email',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
                                           "${customer['email']}",
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Divider(
                                       height: 1,
                                       thickness: 1,
                                       color: Color(0xFFE8F5E8),
                                     ),
-                                    SizedBox(height:6),
+                                    SizedBox(height: 6),
                                     Row(
                                       mainAxisSize: MainAxisSize.max,
                                       mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                          MainAxisAlignment.spaceBetween,
                                       children: [
                                         Text(
                                           'Registration Date',
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         Text(
-                                          (vehicle['createdAt'] as Timestamp).toDate().toString().split(' ')[0],
+                                          (vehicle['createdAt'] as Timestamp)
+                                              .toDate()
+                                              .toString()
+                                              .split(' ')[0],
                                           style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            textStyle: Theme.of(context)
+                                                .textTheme
+                                                .headlineMedium
+                                                ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Colors.black,
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                       ],
                                     ),
-                                    SizedBox(height: 8,)
+                                    SizedBox(height: 8),
                                   ],
                                 ),
                               ],
@@ -1123,18 +1102,26 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                           ),
                         ),
                       ),
-                      SizedBox(height:8),
+                      SizedBox(height: 8),
                       ElevatedButton(
                         onPressed: () async {
                           Navigator.push(
                             context,
-                            MaterialPageRoute(builder: (context) => VMAddServiceWidget(vehicleId:widget.docId ,)),
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  VMAddServiceWidget(vehicleId: widget.docId),
+                            ),
                           );
                         },
                         style: ElevatedButton.styleFrom(
                           minimumSize: const Size(0, 32), // height: 32
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          backgroundColor: const Color(0xFF2CA212), // Green color
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          backgroundColor: const Color(
+                            0xFF2CA212,
+                          ), // Green color
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(20),
@@ -1143,22 +1130,24 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                         child: Text(
                           '+ Schedule Service',
                           style: GoogleFonts.urbanist(
-                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              letterSpacing: 0.0,
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                            ),
+                            textStyle: Theme.of(context)
+                                .textTheme
+                                .headlineMedium
+                                ?.copyWith(
+                                  letterSpacing: 0.0,
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                ),
                           ),
                         ),
                       ),
-            
                     ],
                   ),
                 ),
               ),
             );
-          }
+          },
         ),
       ),
     );

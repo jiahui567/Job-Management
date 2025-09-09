@@ -221,17 +221,17 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         appBar: AppBar(
           backgroundColor: Color(0xFF021036),
           automaticallyImplyLeading: false,
-          // leading:IconButton(
-          //   iconSize: 60,
-          //   icon: Icon(
-          //     Icons.arrow_back_rounded,
-          //     color: Color(0xFFFAF6F4),
-          //     size: 30,
-          //   ),
-          //   onPressed: () async {
-          //     Navigator.pop(context);
-          //   },
-          // ),
+          leading:IconButton(
+            iconSize: 60,
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color: Color(0xFFFAF6F4),
+              size: 30,
+            ),
+            onPressed: () async {
+              Navigator.pop(context);
+            },
+          ),
           title: Text(
             'Request New Part',
             style: GoogleFonts.urbanist(

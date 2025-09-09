@@ -74,4 +74,31 @@ class VehicleService {
       "customer": customerData,
     };
   }
+  Stream<List<Map<String, dynamic>>> streamVehiclesWithCustomer() {
+    return _db.collection('vehicles').snapshots().asyncMap((snap) async {
+      final futures = snap.docs.map((d) async {
+        final vehicle = Map<String, dynamic>.from(d.data());
+        final vehicleId = d.id;
+
+        Map<String, dynamic>? customer;
+        final customerId = vehicle['customerId'] as String?;
+        if (customerId != null && customerId.isNotEmpty) {
+          final custSnap = await _db.collection('customers')
+              .doc(customerId)
+              .get();
+          if (custSnap.exists) {
+            customer = Map<String, dynamic>.from(custSnap.data()!);
+          }
+        }
+
+        return {
+          'vehicleId': vehicleId,
+          'vehicle': vehicle,
+          'customer': customer ?? {},
+        };
+      }).toList();
+
+      return Future.wait(futures);
+    });
+  }
 }

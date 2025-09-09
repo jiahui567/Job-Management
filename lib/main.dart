@@ -4,11 +4,14 @@ import 'View/inventory/add_new_part.dart';
 import 'View/vehicle/vehicle_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-
+import 'View/inventory/iv_dashboard.dart';
+import 'firebase_options.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   runApp(const MyApp());
 }
 class MyApp extends StatefulWidget {
@@ -27,7 +30,7 @@ class _MyAppState extends State<MyApp> {
     VehicleListWidget(),
     AddCustomerPage(),
     Center(child: Text("Schedule Page")),
-    IVAddNewPartsWidget(),
+    IVDashboardPage(),
     Center(child: Text("Invoice Page")),
   ];
 
