@@ -48,6 +48,7 @@ dependencies:
   fl_chart: ^1.1.0
   vector_math: ^2.1.4
   firebase_auth: ^6.0.2
+  firebase_ui_auth: ^3.0.0
 
 dependency_overrides:
   vector_math: 2.2.0
