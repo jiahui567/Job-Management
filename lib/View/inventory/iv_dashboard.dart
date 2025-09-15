@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/inventory/add_new_part.dart';
-import 'package:flutter_flow/View/inventory/spart_part_detail.dart';
+import 'package:flutter_flow/View/inventory/spare_part_detail.dart';
 import 'package:flutter_flow/View/inventory/stock_value.dart';
 import 'package:flutter_flow/View/inventory/total_spare_part.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -94,7 +94,7 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => IVTotalSparePartWidget(),
+                            builder: (context) => IVTotalSparePartWidget(filter:"all"),
                           ),
                         ),
                       ),
@@ -108,14 +108,12 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                         ),
                         value: '12',
                         label: 'Low Stock Items',
-                        onTap: () => {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => IVLowStockItemWidget(),
-                            ),
-                          )
-                        }
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => IVTotalSparePartWidget(filter:"lowStock"),
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 16),
                       _StatTile(
@@ -127,8 +125,12 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                         ),
                         value: '3',
                         label: 'Out of Stock',
-                        onTap: () =>
-                            Navigator.pushNamed(context, 'IVOutOfStock'),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => IVTotalSparePartWidget(filter:"outOfStock"),
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 16),
                       _StatTile(
@@ -199,10 +201,10 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                               color: Color(0xFF556170),
                             ),
                             label: 'View Inventory List',
-                            // onTap: () => Navigator.pushNamed(
-                            //   context,
-                            //   'IVTotalSparePart',
-                            // ),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context)=>IVTotalSparePartWidget(filter: "all",),),
+                            ),
                           ),
                           _ActionCard(
                             borderColor: const Color(0xFF2A3347),
@@ -213,13 +215,14 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                             ),
                             label: 'Check Low Stock',
                             onTap: () async {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      IVSparePartDetailsWidget(),// need change, because i do testing view ui only
-                                ),
-                              );
+                              // Navigator.push(
+                              //   context,
+                              //   MaterialPageRoute(
+                              //     builder: (context) =>
+                              //     //TODO
+                              //         IVSparePartDetailsWidget(),// need change, because i do testing view ui only
+                              //   ),
+                              // );
                             },
                           ),
                           _ActionCard(

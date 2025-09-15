@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'View/inventory/iv_dashboard.dart';
 import 'firebase_options.dart';
+import 'login.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,7 @@ class _MyAppState extends State<MyApp> {
     Center(child: Text("Schedule Page")),
     IVDashboardPage(),
     Center(child: Text("Invoice Page")),
+    LoginPage(),
   ];
 
   void _onItemTapped(int index) {
@@ -78,6 +80,10 @@ class _MyAppState extends State<MyApp> {
             BottomNavigationBarItem(
               icon: Icon(Icons.receipt_long_outlined),
               label: "Invoice",
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings),
+              label: "Login",
             ),
           ],
         ),
