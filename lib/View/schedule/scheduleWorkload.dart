@@ -39,7 +39,6 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
     'December',
   ];
   final List<int> years = [for (var y = 2023; y <= DateTime.now().year; y++) y];
-  DateTime _currentDate = DateTime.now();
   final MechanicsController _mechanicsController = MechanicsController();
   final JobsController _jobsController = JobsController();
   final VehicleServiceController _serviceController =
@@ -194,7 +193,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                                 height: 40,
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: Colors.grey.withOpacity(0.2),
+                                    color: Colors.grey.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                 ),
@@ -290,7 +289,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                                   height: 40,
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      color: Colors.grey.withOpacity(0.2),
+                                      color: Colors.grey.withValues(alpha: 0.2),
                                       borderRadius: BorderRadius.circular(8),
                                     ),
                                   ),
@@ -502,8 +501,6 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
         final serviceType = serviceData['serviceType'] ?? 'Unknown Service';
 
         final status = job.jobStatus;
-        final time =
-            "${job.assignDateTime.hour}:${job.assignDateTime.minute.toString().padLeft(2, '0')}";
 
         Color statusColor = Colors.grey;
         Color backgroundColor = Colors.grey.shade200;
@@ -666,7 +663,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                   fontSize: 18,
                   shadows: [
                     Shadow(
-                      color: Colors.grey.withOpacity(0.5),
+                      color: Colors.grey.withValues(alpha: 0.5),
                       offset: const Offset(1.0, 1.0),
                       blurRadius: 2.0,
                     ),

@@ -37,8 +37,8 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
   int _mechanicCount = 1;
   List<String?> _selectedMechanics = [];
   List<Mechanics> _mechanicsList = [];
-  DateTime _selectedDateTime = DateTime.now();
-  final assignDateTime = DateTime.now();
+  Timer? _timer;
+  DateTime _currentDateTime = DateTime.now();
 
   @override
   void initState() {
@@ -55,6 +55,12 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
         _mechanicsList = list;
       });
     });
+
+    _timer = Timer.periodic(Duration(seconds: 1), (_) {
+      setState(() {
+        _currentDateTime = DateTime.now();
+      });
+    });
   }
 
   @override
@@ -63,6 +69,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
     _carPlateController.dispose();
     _jobTypeController.dispose();
     _jobDescriptionController.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 
@@ -309,8 +316,8 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       ),
                       SizedBox(height: 8),
                       _dateTimeContainer(
-                        '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year} '
-                        '${TimeOfDay.fromDateTime(DateTime.now()).format(context)}',
+                        '${_currentDateTime.day}/${_currentDateTime.month}/${_currentDateTime.year} '
+                        '${TimeOfDay.fromDateTime(_currentDateTime).format(context)}',
                         Icons.access_time,
                       ),
                     ],
@@ -417,8 +424,10 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
           .collection('jobs')
           .doc(widget.jobId)
           .update({
-            'mechanicsId': _selectedMechanics,
-            'assignDateTime': _selectedDateTime,
+            'mechanicsId': FieldValue.arrayUnion(
+              _selectedMechanics.whereType<String>().toList(),
+            ),
+            'assignDateTime': DateTime.now(),
             'vehicleModel': _vehicleModelController.text,
             'carPlate': _carPlateController.text,
             'jobType': _jobTypeController.text,

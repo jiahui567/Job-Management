@@ -18,9 +18,7 @@ class ScheduleDashboard extends StatefulWidget {
   State<ScheduleDashboard> createState() => _ScheduleDashboardState();
 }
 
-
 class _ScheduleDashboardState extends State<ScheduleDashboard> {
-
   String selectedStatus = 'All';
   final List<String> statusOptions = ['All', 'Pending', 'Progressing', 'Done'];
 
@@ -108,8 +106,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     StreamBuilder<List<Jobs>>(
                       stream: JobsController().getPendingJobs(),
                       builder: (context, snapshot) {
-                        if (snapshot.hasError)
+                        if (snapshot.hasError) {
                           return Text('Error loading pending jobs');
+                        }
                         if (!snapshot.hasData || snapshot.data!.isEmpty) {
                           return Center(
                             child: Text(
@@ -124,8 +123,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                         return Column(
                           children: pendingJobs.map((job) {
                             final serviceId = job.serviceId;
-                            if (serviceId == null ||
-                                serviceId.toString().isEmpty) {
+                            if (serviceId.toString().isEmpty) {
                               return SizedBox(); // skip this
                             }
                             return FutureBuilder<DocumentSnapshot>(
@@ -192,14 +190,17 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleModel: '$brand $model',
                                       carPlate: plateNumber,
                                       jobType: serviceType,
-                                      jobDescription: job.jobNotes,
+                                      reportedDateTime: job.assignDateTime,
                                     );
 
                                     return Padding(
-                                      padding: const EdgeInsets.only(bottom: 12.0),
+                                      padding: const EdgeInsets.only(
+                                        bottom: 12.0,
+                                      ),
                                       child: _buildJobCard(
                                         title: jobWithDetails.title,
-                                        vehicle: '${jobWithDetails.vehicleModel} - ${jobWithDetails.carPlate}',
+                                        vehicle:
+                                            '${jobWithDetails.vehicleModel} - ${jobWithDetails.carPlate}',
                                         mechanic: 'Not Assigned',
                                         date: formattedDate,
                                         job: jobWithDetails,
@@ -282,8 +283,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                           .where('mechanicsId', isNotEqualTo: '')
                           .snapshots(),
                       builder: (context, snapshot) {
-                        if (snapshot.hasError)
+                        if (snapshot.hasError) {
                           return Text('Error loading jobs');
+                        }
                         if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
                           return Center(
                             child: Text(
@@ -332,12 +334,21 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                     serviceSnapshot.data!.data()
                                         as Map<String, dynamic>?;
 
-                                final baseJob = Jobs.fromFirestore(jobData, jobId);
+                                final baseJob = Jobs.fromFirestore(
+                                  jobData,
+                                  jobId,
+                                );
 
                                 final job = baseJob.copyWith(
-                                  title: serviceData != null ? serviceData['serviceType'] ?? '-' : '-',
-                                  imageUrl: serviceData != null ? serviceData['attachmentUrl'] : null,
-                                  jobType: serviceData != null ? serviceData['serviceType'] ?? '-' : null,
+                                  title: serviceData != null
+                                      ? serviceData['serviceType'] ?? '-'
+                                      : '-',
+                                  imageUrl: serviceData != null
+                                      ? serviceData['attachmentUrl']
+                                      : null,
+                                  jobType: serviceData != null
+                                      ? serviceData['serviceType'] ?? '-'
+                                      : null,
                                 );
 
                                 Color statusColor;
@@ -436,16 +447,21 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    final serviceDoc = await FirebaseFirestore.instance
+                        .collection('services')
+                        .doc(job.serviceId)
+                        .get();
+                    final remarks = serviceDoc.exists ? serviceDoc['remarks'] ?? '' : '';
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) =>  WSAssignJobWidget(
+                        builder: (context) => WSAssignJobWidget(
                           jobId: job.id,
                           vehicleModel: job.vehicleModel,
                           carPlate: job.carPlate,
                           jobType: job.jobType,
-                          jobDescription: job.jobDescription,
+                          jobDescription: remarks,
                         ),
                       ),
                     );
@@ -473,7 +489,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => WSJobDetailsWidget(job: job),
+                        builder: (context) => WSJobDetailsWidget(
+                          job: job, // pass the job that includes reportedDateTime
+                        ),
                       ),
                     );
                   },
@@ -557,39 +575,42 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                       ),
                     ),
                     SizedBox(height: 4),
-                    if (job.mechanicsId == null || job.mechanicsId!.isEmpty)
-                      Text('Mechanic: Not Assigned'),
 
-                    FutureBuilder<DocumentSnapshot>(
-                      future:
-                          job.mechanicsId != null && job.mechanicsId!.isNotEmpty
-                          ? FirebaseFirestore.instance
+                    // Mechanics section (handle multiple)
+                    if (job.mechanicsId.isEmpty)
+                      Text('Mechanic: Not Assigned')
+                    else
+                      FutureBuilder<List<DocumentSnapshot>>(
+                        future: Future.wait(
+                          job.mechanicsId.map(
+                            (id) => FirebaseFirestore.instance
                                 .collection('mechanics')
-                                .doc(job.mechanicsId)
-                                .get()
-                          : null, // can be null if no mechanic assigned
-                      builder: (context, mechanicSnapshot) {
-                        String mechanicName = 'Not Assigned';
-                        if (mechanicSnapshot != null &&
-                            mechanicSnapshot.hasData &&
-                            mechanicSnapshot.data!.exists) {
-                          final data =
-                              mechanicSnapshot.data!.data()
-                                  as Map<String, dynamic>?;
-                          if (data != null) {
-                            mechanicName =
-                                data['mechanicName'] ?? 'Not Assigned';
-                          }
-                        }
-                        return Text(
-                          'Mechanic: $mechanicName',
-                          style: GoogleFonts.notoSans(
-                            color: colors["DarkDimmRed"],
-                            fontSize: 14,
+                                .doc(id)
+                                .get(),
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                        builder: (context, snapshot) {
+                          if (!snapshot.hasData) {
+                            return Text('Mechanic: Loading...');
+                          }
+                          final docs = snapshot.data!;
+                          final names = docs
+                              .map((doc) {
+                                final data =
+                                    doc.data() as Map<String, dynamic>?;
+                                return data?['mechanicName'] ?? 'Unknown';
+                              })
+                              .join(", ");
+                          return Text(
+                            'Mechanic: $names',
+                            style: GoogleFonts.notoSans(
+                              color: colors["DarkDimmRed"],
+                              fontSize: 14,
+                            ),
+                          );
+                        },
+                      ),
+
                     SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,

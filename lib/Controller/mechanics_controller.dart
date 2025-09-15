@@ -4,7 +4,6 @@ import 'package:flutter_flow/Model/mechanics_model.dart';
 class MechanicsController {
   final CollectionReference _mechanicsCollection =
   FirebaseFirestore.instance.collection('mechanics');
-  final _db = FirebaseFirestore.instance;
 
   Stream<List<Mechanics>> getMechanicsStream() {
     return _mechanicsCollection.snapshots().map((snapshot) {

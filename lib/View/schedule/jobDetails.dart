@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../Model/jobs_model.dart';
 import 'colouring.dart';
+import 'package:intl/intl.dart'; // <-- add this
 
 class WSJobDetailsWidget extends StatefulWidget {
   final Jobs job;
@@ -13,32 +15,61 @@ class WSJobDetailsWidget extends StatefulWidget {
 }
 
 class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
-  final TextEditingController _vehicleModelController = TextEditingController(
-    text: 'Honda Civic',
-  );
-  final TextEditingController _carPlateController = TextEditingController(
-    text: 'XYZ5678',
-  );
-  final TextEditingController _reportedDateController = TextEditingController(
-    text: '25 July 2025',
-  );
-  final TextEditingController _reportedTimeController = TextEditingController(
-    text: '9:00 AM',
-  );
-  final TextEditingController _vehicleIssueController = TextEditingController(
-    text: 'Engine Oil required exchange',
-  );
-  final TextEditingController _commentsController = TextEditingController(
-    text:
-        'The engine will be always overheat, please help to do further investigation too.',
-  );
+  final TextEditingController _vehicleModelController = TextEditingController();
+  final TextEditingController _carPlateController = TextEditingController();
+  final TextEditingController _reportedController = TextEditingController(); // single field
+  final TextEditingController _vehicleIssueController = TextEditingController();
+  final TextEditingController _commentsController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    _vehicleModelController.text = widget.job.vehicleModel ?? 'N/A';
+    _carPlateController.text = widget.job.carPlate ?? 'N/A';
+    _vehicleIssueController.text = widget.job.jobType ?? 'N/A';
+
+    // Initially set from widget.job.reportedDateTime
+    String initialReported = widget.job.reportedDateTime != null
+        ? DateFormat('EEEE, dd MMMM yyyy, hh:mm a')
+        .format(widget.job.reportedDateTime!)
+        : 'N/A';
+    _reportedController.text = initialReported;
+
+    FirebaseFirestore.instance
+        .collection('services')
+        .doc(widget.job.serviceId)
+        .get()
+        .then((doc) {
+      if (doc.exists) {
+        final data = doc.data()!;
+        final createdAt = (data['created_at'] as Timestamp?)?.toDate();
+        final remarks = data['remarks']?.toString().trim() ?? 'N/A';
+
+        setState(() {
+          // Only overwrite if createdAt exists; otherwise keep initialReported
+          if (createdAt != null) {
+            _reportedController.text =
+                DateFormat('EEEE, dd MMMM yyyy, hh:mm a').format(createdAt);
+          }
+
+          _commentsController.text = remarks.isEmpty ? 'N/A' : remarks;
+        });
+      } else {
+        setState(() {
+          // Keep the initialReported, don't overwrite with 'N/A'
+          _commentsController.text = 'N/A';
+        });
+      }
+    });
+  }
+
 
   @override
   void dispose() {
     _vehicleModelController.dispose();
     _carPlateController.dispose();
-    _reportedDateController.dispose();
-    _reportedTimeController.dispose();
+    _reportedController.dispose();
     _vehicleIssueController.dispose();
     _commentsController.dispose();
     super.dispose();
@@ -52,24 +83,15 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         backgroundColor: colors["RichDimmBlue"],
         automaticallyImplyLeading: false,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: colors["FloralWhite"],
-            size: 24,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          icon: Icon(Icons.arrow_back_rounded, color: colors["FloralWhite"], size: 24),
+          onPressed: () => Navigator.pop(context),
         ),
-        title: Text(
-          'Job\'s Details',
-          style: GoogleFonts.urbanist(
-            color: colors["FloralWhite"],
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        centerTitle: false,
+        title: Text('Job\'s Details',
+            style: GoogleFonts.urbanist(
+              color: colors["FloralWhite"],
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+            )),
         elevation: 0,
       ),
       body: SafeArea(
@@ -80,234 +102,82 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  // Vehicle Information Section
                   _buildSection(
                     children: [
-                      Text(
-                        'Registered Vehicle Model',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text('Registered Vehicle Model',
+                          style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _vehicleModelController,
                         readOnly: true,
-                        decoration: InputDecoration(
-                          hintText: 'Honda Civic',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
+                        decoration: _inputDecoration('N/A'),
                       ),
                       SizedBox(height: 8),
-                      Text(
-                        'Car Plate',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text('Car Plate',
+                          style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _carPlateController,
                         readOnly: true,
-                        decoration: InputDecoration(
-                          hintText: 'XYZ5678',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
+                        decoration: _inputDecoration('N/A'),
                       ),
                     ],
                   ),
                   SizedBox(height: 24),
-                  // Reported Date and Time Section
                   _buildSection(
                     children: [
-                      Text(
-                        'Reported Date',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text('Reported Date and Time',
+                          style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       SizedBox(height: 8),
                       TextFormField(
-                        controller: _reportedDateController,
+                        controller: _reportedController,
                         readOnly: true,
-                        decoration: InputDecoration(
-                          hintText: '25 July 2025',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      Text(
-                        'Reported Time',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      SizedBox(height: 8),
-                      TextFormField(
-                        controller: _reportedTimeController,
-                        readOnly: true,
-                        decoration: InputDecoration(
-                          hintText: '9:00 AM',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
+                        decoration: _inputDecoration('N/A'),
                       ),
                     ],
                   ),
                   SizedBox(height: 24),
-                  // Vehicle Issue Section
                   _buildSection(
                     children: [
-                      Text(
-                        'Vehicle Issue',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text('Vehicle Issue',
+                          style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _vehicleIssueController,
                         readOnly: true,
-                        decoration: InputDecoration(
-                          hintText: 'Engine Oil required exchange',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
+                        decoration: _inputDecoration('N/A'),
                       ),
                     ],
                   ),
                   SizedBox(height: 24),
-                  // Comments Section
                   _buildSection(
                     children: [
-                      Text(
-                        'Comments',
-                        style: GoogleFonts.urbanist(
-                          color: colors["CharcoalNavy"],
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      Text('Comments',
+                          style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600)),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _commentsController,
                         readOnly: true,
                         maxLines: 3,
-                        decoration: InputDecoration(
-                          hintText:
-                              'The engine will be always overheat, please help to do further investigation too.',
-                          filled: true,
-                          fillColor: colors["CulturedWhite2"],
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(8),
-                            borderSide: BorderSide(color: colors["GrayBlue"]!),
-                          ),
-                        ),
+                        decoration: _inputDecoration('N/A'),
                       ),
                     ],
                   ),
-                  SizedBox(height: 24),
-                  // Action Buttons
-                  // Row(
-                  //   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  //   children: [
-                  //     ElevatedButton(
-                  //       onPressed: () {
-                  //         // Edit action
-                  //       },
-                  //       style: ElevatedButton.styleFrom(
-                  //         backgroundColor: colors["ImperialRed"],
-                  //         padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  //         shape: RoundedRectangleBorder(
-                  //           borderRadius: BorderRadius.circular(8),
-                  //         ),
-                  //       ),
-                  //       child: Text(
-                  //         'Edit',
-                  //         style: GoogleFonts.notoSans(
-                  //           color: Colors.white,
-                  //           fontWeight: FontWeight.w600,
-                  //         ),
-                  //       ),
-                  //     ),
-                  //     ElevatedButton(
-                  //       onPressed: () {
-                  //         // Delete action
-                  //       },
-                  //       style: ElevatedButton.styleFrom(
-                  //         backgroundColor: colors["MediumGrey"],
-                  //         padding: EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                  //         shape: RoundedRectangleBorder(
-                  //           borderRadius: BorderRadius.circular(8),
-                  //         ),
-                  //       ),
-                  //       child: Text(
-                  //         'Delete',
-                  //         style: GoogleFonts.notoSans(
-                  //           color: Colors.white,
-                  //           fontWeight: FontWeight.w600,
-                  //         ),
-                  //       ),
-                  //     ),
-                  //   ],
-                  // ),
                 ],
               ),
             ),
@@ -323,17 +193,26 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         color: colors["FloralWhite"],
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
-          BoxShadow(
-            blurRadius: 4,
-            color: Color(0x33000000),
-            offset: Offset(0, 2),
-          ),
+          BoxShadow(blurRadius: 4, color: Color(0x33000000), offset: Offset(0, 2)),
         ],
       ),
       padding: EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      filled: true,
+      fillColor: colors["CulturedWhite2"],
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: colors["GrayBlue"]!),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(8),
+        borderSide: BorderSide(color: colors["GrayBlue"]!),
       ),
     );
   }

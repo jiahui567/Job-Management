@@ -28,8 +28,7 @@ class JobsController {
           )
           .where(
             (job) =>
-                job.mechanicsId != null &&
-                job.mechanicsId!.isNotEmpty &&
+                job.mechanicsId.isNotEmpty &&
                 job.mechanicsId == mechanicId &&
                 job.assignDateTime.month == month &&
                 job.assignDateTime.year == year,
@@ -40,14 +39,15 @@ class JobsController {
 
   // Jobs without any mechanic assigned (pending)
   Stream<List<Jobs>> getPendingJobs() {
-    return _jobsCollection.snapshots().map((snapshot) {
-      return snapshot.docs
-          .map(
-            (doc) =>
-                Jobs.fromFirestore(doc.data() as Map<String, dynamic>, doc.id),
-          )
-          .where((job) => job.mechanicsId == null || job.mechanicsId!.isEmpty)
-          .toList();
-    });
+    return FirebaseFirestore.instance
+        .collection('jobs')
+        .where('jobStatus', isEqualTo: 'Pending')
+        .where('mechanicsId', isEqualTo: '')
+        .snapshots()
+        .map((snapshot) =>
+        snapshot.docs.map((doc) {
+          final data = doc.data();
+          return Jobs.fromFirestore(data, doc.id);
+        }).toList());
   }
 }
