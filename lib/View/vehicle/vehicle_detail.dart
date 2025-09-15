@@ -8,6 +8,8 @@ import 'service_record.dart';
 import 'add_service.dart';
 import '../../Controller/vehicle_controller.dart';
 import 'package:intl/intl.dart';
+import 'dart:convert';
+import 'dart:typed_data';
 
 class VMVehicleDetailWidget extends StatefulWidget {
   final String docId;
@@ -244,12 +246,20 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                                         color: Color(0xFFE8F5E8),
                                         borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: Align(
-                                        alignment: AlignmentDirectional(0, 0),
-                                        child: Icon(
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(16),
+                                        child: (vehicle['photoBase64'] != null &&
+                                            (vehicle['photoBase64'] as String).isNotEmpty)
+                                            ? Image.memory(
+                                          base64Decode(vehicle['photoBase64']),
+                                          fit: BoxFit.cover,
+                                          width: 150,
+                                          height: 150,
+                                        )
+                                            : const Icon(
                                           Icons.directions_car,
                                           color: Colors.green,
-                                          size: 40,
+                                          size: 60,
                                         ),
                                       ),
                                     ),
