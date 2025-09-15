@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -117,28 +119,28 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                             enabledBorder: OutlineInputBorder(
                               borderSide: BorderSide(
                                 color: Color(0xFF08415A),
-                                width: 1,
+                                width: 1.5,
                               ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderSide: BorderSide(
                                 color: Colors.blue,
-                                width: 1,
+                                width: 1.5,
                               ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             errorBorder: OutlineInputBorder(
                               borderSide: BorderSide(
                                 color: Color(0x00000000),
-                                width: 1,
+                                width: 1.5,
                               ),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             focusedErrorBorder: OutlineInputBorder(
                               borderSide: BorderSide(
                                 color: Color(0x00000000),
-                                width: 1,
+                                width: 1.5,
                               ),
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -181,220 +183,235 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                   ),
                 ),
                 SizedBox(height: 12),
-                Padding(
-                  padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                  child: ListView(
-                    padding: EdgeInsets.zero,
-                    shrinkWrap: true,
-                    scrollDirection: Axis.vertical,
-                    children: [
-                      InkWell(
-                        splashColor: Colors.transparent,
-                        focusColor: Colors.transparent,
-                        hoverColor: Colors.transparent,
-                        highlightColor: Colors.transparent,
-                        child: Material(
-                          color: Colors.transparent,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
+                    child: ListView(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      scrollDirection: Axis.vertical,
+                      children: [
+                        InkWell(
+                          splashColor: Colors.transparent,
+                          focusColor: Colors.transparent,
+                          hoverColor: Colors.transparent,
+                          highlightColor: Colors.transparent,
+                          child: Material(
+                            color: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
 
-                              child: StreamBuilder<List<Map<String, dynamic>>>(
-                                stream: vehicleService.streamVehiclesWithCustomer(),
-                                builder: (context, snapshot) {
-                                  if (!snapshot.hasData) {
-                                    return Center(
-                                      child: CircularProgressIndicator(),
-                                    );
-                                  }
-                                  final all = snapshot.data!;
-                                  final term = _search.toLowerCase();
+                                child: StreamBuilder<List<Map<String, dynamic>>>(
+                                  stream: vehicleService.streamVehiclesWithCustomer(),
+                                  builder: (context, snapshot) {
+                                    if (!snapshot.hasData) {
+                                      return Center(
+                                        child: CircularProgressIndicator(),
+                                      );
+                                    }
+                                    final all = snapshot.data!;
+                                    final term = _search.toLowerCase();
 
-                                  bool matches(String? s) =>
-                                      (s ?? '').toLowerCase().contains(term);
+                                    bool matches(String? s) =>
+                                        (s ?? '').toLowerCase().contains(term);
 
-                                  final list = term.isEmpty
-                                      ? all
-                                      : all.where((row) {
-                                    final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
-                                    final cus = (row['customer'] ?? {}) as Map<String, dynamic>;
-
-                                    return matches(vehicle['plateNumber']?.toString()) ||
-                                        matches(vehicle['model']?.toString()) ||
-                                        matches(vehicle['brand']?.toString()) ||
-                                        matches(vehicle['vin']?.toString()) ||
-                                        matches(cus['name']?.toString());
-                                  }).toList();
-
-                                  if (list.isEmpty) {
-                                    return const Center(child: Text('No results for your search.'));
-                                  }
-                                  return ListView.builder(
-                                    shrinkWrap: true,
-                                    physics: NeverScrollableScrollPhysics(),
-                                    itemCount: list.length,
-                                    itemBuilder: (context, index) {
-                                      final row = list[index];
+                                    final list = term.isEmpty
+                                        ? all
+                                        : all.where((row) {
                                       final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
-                                      final customer = (row['customer'] ?? {}) as Map<String, dynamic>;
-                                      final docId = row['vehicleId'] as String;
+                                      final cus = (row['customer'] ?? {}) as Map<String, dynamic>;
 
-                                      final plateNumber = vehicle['plateNumber'] ?? 'N/A';
-                                      final model = vehicle['model'] ?? 'N/A';
-                                      return Container(
-                                        width: double.infinity,
-                                        margin: EdgeInsets.symmetric(vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius: BorderRadius.circular(12),
-                                          border: Border.all(
-                                            color: Color(0xFF233d4a),
-                                            width: 1.5,
-                                          ),
-                                        ),
-                                        child: InkWell(
-                                          splashColor: Colors.transparent,
-                                          focusColor: Colors.transparent,
-                                          hoverColor: Colors.transparent,
-                                          highlightColor: Colors.transparent,
-                                          onTap: () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (context) => VMVehicleDetailWidget(docId: docId),
-                                              ),
-                                            );
-                                          },
-                                          child: Padding(
-                                            padding: EdgeInsets.all(16),
-                                            child: Row(
-                                              mainAxisSize: MainAxisSize.max,
-                                              children: [
-                                                ClipRRect(
-                                                  borderRadius: BorderRadius.circular(
-                                                    8,
-                                                  ),
-                                                  child: Image.network(
-                                                    'https://images.unsplash.com/photo-1491446559770-3fc03a481cdf?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w0NTYyMDF8MHwxfHJhbmRvbXx8fHx8fHx8fDE3NTMxOTE3NzR8&ixlib=rb-4.1.0&q=80&w=1080',
-                                                    width: 80,
-                                                    height: 60,
-                                                    fit: BoxFit.cover,
-                                                  ),
-                                                ),
-                                                SizedBox(width: 20),
-                                                Expanded(
-                                                  child: Column(
-                                                    mainAxisSize: MainAxisSize.max,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      SizedBox(height: 4),
-                                                      Text(
-                                                        plateNumber,
-                                                        style: GoogleFonts.notoSans(
-                                                          textStyle: Theme.of(context)
-                                                              .textTheme
-                                                              .headlineMedium
-                                                              ?.copyWith(
-                                                                letterSpacing: 0.0,
-                                                                color: Colors.black,
-                                                                fontSize: 18,
-                                                                fontWeight:
-                                                                    FontWeight.w800,
-                                                              ),
-                                                        ),
-                                                      ),
-                                                      SizedBox(height: 4),
-                                                      Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.max,
-                                                        children: [
-                                                          Icon(
-                                                            Icons
-                                                                .confirmation_number_outlined,
-                                                            color: Color(0xFF57636C),
-                                                            size: 18,
-                                                          ),
-                                                          SizedBox(width: 8),
-                                                          Text(
-                                                            model,
-                                                            style: GoogleFonts.notoSans(
-                                                              textStyle:
-                                                                  Theme.of(context)
-                                                                      .textTheme
-                                                                      .headlineMedium
-                                                                      ?.copyWith(
-                                                                        letterSpacing:
-                                                                            0.0,
-                                                                        color: Color(
-                                                                          0xFF57636c,
-                                                                        ),
-                                                                        fontSize: 16,
-                                                                        fontWeight:
-                                                                            FontWeight
-                                                                                .w600,
-                                                                      ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                      SizedBox(height: 6),
-                                                      Row(
-                                                        mainAxisSize:
-                                                            MainAxisSize.max,
-                                                        children: [
-                                                          Icon(
-                                                            Icons.person_outline,
-                                                            color: Color(0xFF57636C),
-                                                            size: 18,
-                                                          ),
-                                                          SizedBox(width: 8),
+                                      return matches(vehicle['plateNumber']?.toString()) ||
+                                          matches(vehicle['model']?.toString()) ||
+                                          matches(vehicle['brand']?.toString()) ||
+                                          matches(vehicle['vin']?.toString()) ||
+                                          matches(cus['name']?.toString());
+                                    }).toList();
 
-                                                          Text(
-                                                            "${customer['name']}",
-                                                            style: GoogleFonts.notoSans(
-                                                              textStyle:
-                                                                  Theme.of(context)
-                                                                      .textTheme
-                                                                      .headlineMedium
-                                                                      ?.copyWith(
-                                                                        letterSpacing:
-                                                                            0.0,
-                                                                        color: Color(
-                                                                          0xFF57636c,
-                                                                        ),
-                                                                        fontSize: 16,
-                                                                        fontWeight:
-                                                                            FontWeight
-                                                                                .w600,
-                                                                      ),
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                                SizedBox(width: 4),
-                                                Icon(
-                                                  Icons.chevron_right_rounded,
-                                                  color: Color(0xFF57636C),
-                                                  size: 20,
-                                                ),
-                                              ],
+                                    if (list.isEmpty) {
+                                      return const Center(child: Text('No results for your search.'));
+                                    }
+                                    return ListView.builder(
+                                      shrinkWrap: true,
+                                      physics: NeverScrollableScrollPhysics(),
+                                      itemCount: list.length,
+                                      itemBuilder: (context, index) {
+                                        final row = list[index];
+                                        final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
+                                        final customer = (row['customer'] ?? {}) as Map<String, dynamic>;
+                                        final docId = row['vehicleId'] as String;
+                                        final base64Image = vehicle['photoBase64'];
+                                        final plateNumber = vehicle['plateNumber'] ?? 'N/A';
+                                        final model = vehicle['model'] ?? 'N/A';
+                                        Uint8List? bytes;
+                                        if (base64Image != null && base64Image.isNotEmpty) {
+                                          try {
+                                            bytes = base64Decode(base64Image);
+                                          } catch (e) {
+                                            debugPrint(
+                                              "Error decoding base64: $e");
+                                          }
+                                        }
+                                        return Container(
+                                          width: double.infinity,
+                                          margin: EdgeInsets.symmetric(vertical: 8),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(12),
+                                            border: Border.all(
+                                              color: Color(0xFF233d4a),
+                                              width: 1.5,
                                             ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  );
-                                },
+                                          child: InkWell(
+                                            splashColor: Colors.transparent,
+                                            focusColor: Colors.transparent,
+                                            hoverColor: Colors.transparent,
+                                            highlightColor: Colors.transparent,
+                                            onTap: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder: (context) => VMVehicleDetailWidget(docId: docId),
+                                                ),
+                                              );
+                                            },
+                                            child: Padding(
+                                              padding: EdgeInsets.all(16),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.max,
+                                                children: [
+
+                                                  if (bytes != null)
+                                                    ClipRRect(
+                                                      borderRadius: BorderRadius.circular(8),
+                                                      child: Image.memory(
+                                                        bytes,
+                                                        width: 80,
+                                                        height: 60,
+                                                        fit: BoxFit.cover,
+                                                      ),
+                                                    )
+                                                  else
+                                                    const Icon(Icons.directions_car, size: 40, color: Colors.grey),
+
+
+                                                  SizedBox(width: 20),
+                                                  Expanded(
+                                                    child: Column(
+                                                      mainAxisSize: MainAxisSize.max,
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment.start,
+                                                      children: [
+                                                        SizedBox(height: 4),
+                                                        Text(
+                                                          plateNumber,
+                                                          style: GoogleFonts.notoSans(
+                                                            textStyle: Theme.of(context)
+                                                                .textTheme
+                                                                .headlineMedium
+                                                                ?.copyWith(
+                                                                  letterSpacing: 0.0,
+                                                                  color: Colors.black,
+                                                                  fontSize: 18,
+                                                                  fontWeight:
+                                                                      FontWeight.w800,
+                                                                ),
+                                                          ),
+                                                        ),
+                                                        SizedBox(height: 4),
+                                                        Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.max,
+                                                          children: [
+                                                            Icon(
+                                                              Icons
+                                                                  .confirmation_number_outlined,
+                                                              color: Color(0xFF57636C),
+                                                              size: 18,
+                                                            ),
+                                                            SizedBox(width: 8),
+                                                            Text(
+                                                              model,
+                                                              style: GoogleFonts.notoSans(
+                                                                textStyle:
+                                                                    Theme.of(context)
+                                                                        .textTheme
+                                                                        .headlineMedium
+                                                                        ?.copyWith(
+                                                                          letterSpacing:
+                                                                              0.0,
+                                                                          color: Color(
+                                                                            0xFF57636c,
+                                                                          ),
+                                                                          fontSize: 16,
+                                                                          fontWeight:
+                                                                              FontWeight
+                                                                                  .w600,
+                                                                        ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        SizedBox(height: 6),
+                                                        Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.max,
+                                                          children: [
+                                                            Icon(
+                                                              Icons.person_outline,
+                                                              color: Color(0xFF57636C),
+                                                              size: 18,
+                                                            ),
+                                                            SizedBox(width: 8),
+
+                                                            Text(
+                                                              "${customer['name']}",
+                                                              style: GoogleFonts.notoSans(
+                                                                textStyle:
+                                                                    Theme.of(context)
+                                                                        .textTheme
+                                                                        .headlineMedium
+                                                                        ?.copyWith(
+                                                                          letterSpacing:
+                                                                              0.0,
+                                                                          color: Color(
+                                                                            0xFF57636c,
+                                                                          ),
+                                                                          fontSize: 16,
+                                                                          fontWeight:
+                                                                              FontWeight
+                                                                                  .w600,
+                                                                        ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  SizedBox(width: 4),
+                                                  Icon(
+                                                    Icons.chevron_right_rounded,
+                                                    color: Color(0xFF57636C),
+                                                    size: 20,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
 
 
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],

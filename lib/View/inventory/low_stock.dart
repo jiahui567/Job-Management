@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_flow/Controller/spare_part_controller.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
@@ -7,15 +8,13 @@ import 'package:provider/provider.dart';
 class IVLowStockItemWidget extends StatefulWidget {
   const IVLowStockItemWidget({super.key});
 
-  static String routeName = 'IV_LowStockItem';
-  static String routePath = 'iVLowStockItem';
 
   @override
   State<IVLowStockItemWidget> createState() => _IVLowStockItemWidgetState();
 }
 
 class _IVLowStockItemWidgetState extends State<IVLowStockItemWidget> {
-
+  SparePartController sparePartController = SparePartController();
 
   final scaffoldKey = GlobalKey<ScaffoldState>();
 
