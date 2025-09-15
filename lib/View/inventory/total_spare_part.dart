@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/inventory/restock.dart';
@@ -75,8 +76,8 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
           Padding(
             padding: EdgeInsets.all(8),
             child: Container(
-              width: 40.88,
-              height: 40.88,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: Color(0xFF2ca212),
                 shape: BoxShape.circle,
@@ -218,12 +219,6 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                // child: ListView.separated(
-                //   padding: const EdgeInsets.symmetric(vertical: 15),
-                //   itemCount: 1,
-                //   separatorBuilder: (_, __) => const SizedBox(height: 15),
-                //   itemBuilder: (context, index) =>  _PartTile(),
-                // ),
                 child: FutureBuilder<List<Map<String, dynamic>>>(
                   future: _fetch(sparePartController),
                   builder: (context, snapshot) {
@@ -231,6 +226,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                       return const Center(child: CircularProgressIndicator());
                     }
                     final parts = snapshot.data!;
+
                     if (parts.isEmpty) {
                       return const SizedBox(
                         height: 280,
@@ -259,7 +255,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                           location: (p['department'] as String?) ?? '—',
                           lastRestocked: '',
                           imageUrl:
-                              (p['imageUrl'] as String?) ?? '',
+                              (p['imagePath'] as String?) ?? '',
                           inStockColor:
                               Colors.green,
                         );
@@ -322,10 +318,13 @@ class _PartTile extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: SizedBox(
-                width: 50,
-                height: 50,
+                width: 80,
+                height: 80,
                 child: imageUrl.isNotEmpty
-                    ? Image.network(imageUrl, fit: BoxFit.cover)
+                    ? Image.memory(
+                        base64Decode(imageUrl),
+                        fit: BoxFit.contain,
+                      )
                     : Container(
                         color: const Color(0xFFF1F4F8),
                         child: const Icon(
@@ -418,13 +417,7 @@ class _PartTile extends StatelessWidget {
                                 color: Colors.green,
                               ),
                             ),
-                        Text(
-                          'Location: $location',
-                          style: GoogleFonts.urbanist(
-                            fontSize: 12,
-                            color: const Color(0xFF57636C),
-                          ),
-                        ),
+
                         if (lastRestocked.isNotEmpty)
                           Text(
                             'Last Restocked: $lastRestocked',

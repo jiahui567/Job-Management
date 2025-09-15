@@ -48,7 +48,8 @@ class SparePartController {
           requestId: data['requestId'],
           imagePath: data['imagePath'],
           requestedDate: data['requestedDate'],
-          price: data['price'],
+          cost: data['cost'],
+          sellPrice: data['sellPrice'],
         );
       }).toList();
     });
@@ -67,7 +68,7 @@ class SparePartController {
       }
 
       return snap.docs.map((d) {
-        final data = d.data() as Map<String, dynamic>;
+        final data = d.data();
         return {
           'id': d.id,
           'partName': data['partName'] ?? '',
@@ -76,7 +77,7 @@ class SparePartController {
           'price': (data['price'] ?? 0).toDouble(),
           'category':data['category'] ?? '',
           'department':data['department']??'',
-          // 'imageUrl': data['imageUrl'],
+          'imagePath': data['imagePath'],
         };
       }).toList();
     } catch (e, st) {
@@ -114,7 +115,7 @@ class SparePartController {
       }
 
       return snap.docs.map((d) {
-        final data = d.data() as Map<String, dynamic>;
+        final data = d.data();
         return {
           'id': d.id,
           'partName': data['partName'] ?? '',
@@ -147,11 +148,10 @@ class SparePartController {
   Future<void> restockSparePart({
     required String docId,
     required int quantityToAdd,
-    String? supplier,
     String? warehouse,
     String? notes,
+    String? requiredDate,
   }) async {
-    //TODO  need add into the stock, currently only direct update the value to what quantity
     try {
       await FirebaseFirestore.instance.runTransaction((tx) async {
         final docRef = FirebaseFirestore.instance.collection('spare_parts').doc(docId);
@@ -166,7 +166,7 @@ class SparePartController {
         tx.update(docRef, {
           'quantity': currentQty + quantityToAdd,
           'lastRestocked': DateTime.now().toIso8601String(),
-          if (supplier != null) 'lastSupplier': supplier,
+          'requiredDate': requiredDate,
           if (warehouse != null) 'lastWarehouse': warehouse,
           if (notes != null && notes.isNotEmpty) 'lastNotes': notes,
         });
@@ -175,7 +175,7 @@ class SparePartController {
       debugPrint("✅ Restock success for $docId (+$quantityToAdd)");
     } catch (e, st) {
       debugPrint("❌ Restock failed: $e\n$st");
-      rethrow; // let UI show snackbar
+      rethrow;
     }
   }
 
