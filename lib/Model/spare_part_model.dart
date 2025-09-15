@@ -11,7 +11,8 @@ class SparePart {
   final String urgency; // 'Low' | 'Medium' | 'High'
   final String? requestId; // server can return this
   final String? imagePath; // optional local path or URL
-  final double price;
+  final double cost;
+  final double sellPrice;
 
 
   SparePart({
@@ -26,7 +27,8 @@ class SparePart {
     required this.requesterName,
     required this.department,
     required this.urgency,
-    required this.price,
+    required this.cost,
+    required this.sellPrice,
     this.requestId,
     this.imagePath,
   });
@@ -44,7 +46,8 @@ class SparePart {
     'urgency': urgency,
     'requestId': requestId,
     'imagePath': imagePath,
-    'price': price,
+    'cost': cost,
+    'sellPrice':sellPrice,
     'requestedDate':requestedDate,
   };
 }
