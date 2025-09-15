@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/vehicle/service_record.dart';
@@ -7,10 +9,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 
 class VMServiceHistoryWidget extends StatefulWidget {
-
   final String vehicleId;
-  const VMServiceHistoryWidget({super.key,required this.vehicleId});
-
+  const VMServiceHistoryWidget({super.key, required this.vehicleId});
 
   @override
   State<VMServiceHistoryWidget> createState() => _VMServiceHistoryWidgetState();
@@ -30,7 +30,6 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
         .doc(widget.vehicleId)
         .get();
 
-
     _servicesStream = FirebaseFirestore.instance
         .collection('services')
         .where('vehicleId', isEqualTo: widget.vehicleId)
@@ -40,35 +39,64 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
 
   @override
   void dispose() {
-    // _model.dispose();
 
     super.dispose();
   }
 
-  Widget _infoCard({required String title, required List<String> subtitleLines}) {
+  Widget _infoCard({
+    required String title,
+    required List<String> subtitleLines,
+  }) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF021036)),
-        boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            color: Color(0x1A000000),
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        ...subtitleLines.map((s) => Text(s)).toList(),
-      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ...subtitleLines.map((s) => Text(s)).toList(),
+        ],
+      ),
     );
   }
 
   Widget _vehicleCard(Map<String, dynamic> v) {
+    Uint8List? bytes;
+    final String? base64Image = v['photoBase64'];
+    if (base64Image != null && base64Image.isNotEmpty) {
+      try {
+        bytes = base64Decode(base64Image);
+      } catch (e) {
+        debugPrint("Error decoding vehicle photo: $e");
+      }
+    }
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF021036),width: 1.8),
-        boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+        border: Border.all(color: const Color(0xFF021036), width: 1.8),
+        boxShadow: const [
+          BoxShadow(
+            blurRadius: 8,
+            color: Color(0x1A000000),
+            offset: Offset(0, 2),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -81,12 +109,21 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
               decoration: BoxDecoration(
                 color: const Color(0xFFE0E3E7),
                 borderRadius: BorderRadius.circular(12),
-                image: (v['imageUrl'] != null && (v['imageUrl'] as String).isNotEmpty)
-                    ? DecorationImage(
-                  image: NetworkImage(v['imageUrl']),
-                  fit: BoxFit.cover,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: (bytes != null)
+                    ? Image.memory(
+                  bytes,
+                  width: 120,
+                  height: 100,
+                  fit: BoxFit.contain,
                 )
-                    : null,
+                    : const Icon(
+                  Icons.directions_car,
+                  size: 40,
+                  color: Colors.grey,
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -94,35 +131,42 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(v['plateNumber'] ?? '-',
-                      style: GoogleFonts.urbanist(
-                        textStyle: TextStyle(
-                          color: Colors.black,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      )),
-                  const SizedBox(height: 4),
-                  Text('VIN: ${v['vin'] ?? '-'}',
-                      style: GoogleFonts.urbanist(
-                        textStyle: const TextStyle(
-                          color: Color(0xFF57636C),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      )),
-                  const SizedBox(height: 4),
-                  Text('Mileage: ${v['mileage'] ?? '-'}',
-                      style: GoogleFonts.urbanist(
-                        textStyle: const TextStyle(
-                          color: Color(0xFF57636C),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      )),
+                  Text(
+                    v['plateNumber'] ?? '-',
+                    style: GoogleFonts.urbanist(
+                      textStyle: TextStyle(
+                        color: Colors.black,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   Text(
-                    '${(v['year'] ?? '')} ${v['brand'] ?? ''} ${v['model'] ?? ''}'.trim(),
+                    'VIN: ${v['vin'] ?? '-'}',
+                    style: GoogleFonts.urbanist(
+                      textStyle: const TextStyle(
+                        color: Color(0xFF57636C),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Mileage: ${v['mileage'] ?? '-'} km',
+                    style: GoogleFonts.urbanist(
+                      textStyle: const TextStyle(
+                        color: Color(0xFF57636C),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${(v['year'] ?? '')} ${v['brand'] ?? ''} ${v['model'] ?? ''}'
+                        .trim(),
                     style: GoogleFonts.urbanist(
                       textStyle: const TextStyle(
                         color: Color(0xFF57636C),
@@ -140,25 +184,43 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
     );
   }
 
-  Widget _serviceTile(BuildContext context, String serviceId, Map<String, dynamic> d) {
+  Widget _serviceTile(
+    BuildContext context,
+    String serviceId,
+    Map<String, dynamic> d,
+  ) {
     final String title = (d['serviceType'] ?? '-') as String;
     final ts = d['serviceDate'];
     final DateTime? dt = ts is Timestamp ? ts.toDate() : null;
     final String dateStr = dt != null ? _dateFmt.format(dt) : '-';
-    final int mileage = (d['mileage'] ?? 0) is int ? d['mileage'] : int.tryParse('${d['mileage']}') ?? 0;
-    final double total = (d['grandTotal'] ?? 0) is num ? (d['grandTotal'] as num).toDouble()
+    final int mileage = (d['mileage'] ?? 0) is int
+        ? d['mileage']
+        : int.tryParse('${d['mileage']}') ?? 0;
+    final double total = (d['grandTotal'] ?? 0) is num
+        ? (d['grandTotal'] as num).toDouble()
         : double.tryParse('${d['grandTotal']}') ?? 0.0;
 
     return InkWell(
       onTap: () {
-        Navigator.push(context, MaterialPageRoute(builder: (_) => VMServiceRecordWidget(serviceId: serviceId,)));
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => VMServiceRecordWidget(serviceId: serviceId),
+          ),
+        );
       },
       child: Container(
         decoration: BoxDecoration(
           color: const Color(0xFFFAF6F4),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFF35252F),width: 1.8),
-          boxShadow: const [BoxShadow(blurRadius: 4, color: Color(0x0D000000), offset: Offset(0, 1))],
+          border: Border.all(color: const Color(0xFF35252F), width: 1.8),
+          boxShadow: const [
+            BoxShadow(
+              blurRadius: 4,
+              color: Color(0x0D000000),
+              offset: Offset(0, 1),
+            ),
+          ],
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -169,47 +231,63 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
-                        style: GoogleFonts.urbanist(
-                          textStyle: const TextStyle(
-                            color: Colors.black,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        )),
+                    Text(
+                      title,
+                      style: GoogleFonts.urbanist(
+                        textStyle: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text(dateStr,
-                        style: GoogleFonts.urbanist(
-                          textStyle: const TextStyle(
-                            color: Color(0xFF57636C),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        )),
+                    Text(
+                      dateStr,
+                      style: GoogleFonts.urbanist(
+                        textStyle: const TextStyle(
+                          color: Color(0xFF57636C),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        const Icon(Icons.speed, size: 16, color: Color(0xFF4B39EF)),
+                        const Icon(
+                          Icons.speed,
+                          size: 16,
+                          color: Color(0xFF4B39EF),
+                        ),
                         const SizedBox(width: 6),
-                        Text('Mileage: $mileage',
-                            style: GoogleFonts.urbanist(
-                              textStyle: const TextStyle(
-                                color: Color(0xFF57636C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            )),
+                        Text(
+                          'Mileage: $mileage',
+                          style: GoogleFonts.urbanist(
+                            textStyle: const TextStyle(
+                              color: Color(0xFF57636C),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                         const SizedBox(width: 12),
-                        const Icon(Icons.attach_money, size: 16, color: Color(0xFF04A24C)),
+                        const Icon(
+                          Icons.attach_money,
+                          size: 16,
+                          color: Color(0xFF04A24C),
+                        ),
                         const SizedBox(width: 6),
-                        Text(_money.format(total),
-                            style: GoogleFonts.urbanist(
-                              textStyle: const TextStyle(
-                                color: Color(0xFF57636C),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            )),
+                        Text(
+                          _money.format(total),
+                          style: GoogleFonts.urbanist(
+                            textStyle: const TextStyle(
+                              color: Color(0xFF57636C),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ],
@@ -239,21 +317,31 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
         }
         final docs = (snap.data?.docs ?? []).toList()
           ..sort((a, b) {
-            final da = (a.data()['serviceDate'] as Timestamp?)?.toDate() ?? DateTime(0);
-            final db = (b.data()['serviceDate'] as Timestamp?)?.toDate() ?? DateTime(0);
+            final da =
+                (a.data()['serviceDate'] as Timestamp?)?.toDate() ??
+                DateTime(0);
+            final db =
+                (b.data()['serviceDate'] as Timestamp?)?.toDate() ??
+                DateTime(0);
             return db.compareTo(da);
           });
         if (docs.isEmpty) {
           return Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF021036)),
-            boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
-          ),
-          padding: const EdgeInsets.all(20),
-          child: const Text('No service records found.'),
-        );
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF021036)),
+              boxShadow: const [
+                BoxShadow(
+                  blurRadius: 8,
+                  color: Color(0x1A000000),
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(20),
+            child: const Text('No service records found.'),
+          );
         }
 
         return ListView.separated(
@@ -261,7 +349,8 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
           physics: const NeverScrollableScrollPhysics(),
           itemCount: docs.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
-          itemBuilder: (context, i) => _serviceTile(context, docs[i].id, docs[i].data()),
+          itemBuilder: (context, i) =>
+              _serviceTile(context, docs[i].id, docs[i].data()),
         );
       },
     );
@@ -317,45 +406,65 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                     mainAxisSize: MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const SizedBox(height:16),
+                      const SizedBox(height: 16),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                          future: _vehicleFuture,
-                          builder: (context, snap) {
-                            if (snap.connectionState == ConnectionState.waiting) {
-                              return Container(
-                                height: 120,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFF021036)),
-                                  boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
-                                ),
-                                child: const Center(child: CircularProgressIndicator()));
-                            }
-                            if (!snap.hasData || !snap.data!.exists) {
-                              return _infoCard(
-                                title: 'Vehicle not found',
-                                subtitleLines: const ['Please go back and retry.'],
-                              );
-                            }
-                            final v = snap.data!.data()!;
-                            return _vehicleCard(v);
-                          },
-                        ),
+                        child:
+                            FutureBuilder<
+                              DocumentSnapshot<Map<String, dynamic>>
+                            >(
+                              future: _vehicleFuture,
+                              builder: (context, snap) {
+                                if (snap.connectionState ==
+                                    ConnectionState.waiting) {
+                                  return Container(
+                                    height: 120,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: const Color(0xFF021036),
+                                      ),
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          blurRadius: 8,
+                                          color: Color(0x1A000000),
+                                          offset: Offset(0, 2),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                }
+                                if (!snap.hasData || !snap.data!.exists) {
+                                  return _infoCard(
+                                    title: 'Vehicle not found',
+                                    subtitleLines: const [
+                                      'Please go back and retry.',
+                                    ],
+                                  );
+                                }
+                                final v = snap.data!.data()!;
+                                return _vehicleCard(v);
+                              },
+                            ),
                       ),
                       Padding(
                         padding: EdgeInsetsDirectional.fromSTEB(20, 16, 0, 16),
                         child: Text(
                           'Service History',
                           style: GoogleFonts.urbanist(
-                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                              letterSpacing: 0.0,
-                              color: Colors.black,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
+                            textStyle: Theme.of(context)
+                                .textTheme
+                                .headlineMedium
+                                ?.copyWith(
+                                  letterSpacing: 0.0,
+                                  color: Colors.black,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w900,
+                                ),
                           ),
                         ),
                       ),
@@ -364,10 +473,13 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                         child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: _servicesStream,
                           builder: (context, snap) {
-                            if (snap.connectionState == ConnectionState.waiting) {
+                            if (snap.connectionState ==
+                                ConnectionState.waiting) {
                               return const Padding(
                                 padding: EdgeInsets.all(24),
-                                child: Center(child: CircularProgressIndicator()),
+                                child: Center(
+                                  child: CircularProgressIndicator(),
+                                ),
                               );
                             }
 
@@ -382,8 +494,16 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: const Color(0xFF021036)),
-                                  boxShadow: const [BoxShadow(blurRadius: 8, color: Color(0x1A000000), offset: Offset(0, 2))],
+                                  border: Border.all(
+                                    color: const Color(0xFF021036),
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      blurRadius: 8,
+                                      color: Color(0x1A000000),
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
                                 ),
                                 padding: const EdgeInsets.all(20),
                                 child: const Text('No service records found.'),
@@ -394,7 +514,8 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
                               itemCount: docs.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 10),
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 10),
                               itemBuilder: (context, i) {
                                 final data = docs[i].data();
                                 final id = docs[i].id;
@@ -404,7 +525,7 @@ class _VMServiceHistoryWidgetState extends State<VMServiceHistoryWidget> {
                           },
                         ),
                       ),
-                      SizedBox(height:12),
+                      SizedBox(height: 12),
                     ],
                   ),
                 ),
