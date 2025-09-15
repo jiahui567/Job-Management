@@ -1,0 +1,658 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../Controller/jobs_controller.dart';
+import '../../Model/jobs_model.dart';
+import 'assignJob.dart';
+import 'colouring.dart';
+import 'doneLog.dart';
+import 'jobDetails.dart';
+import 'pendingLog.dart';
+import 'progressingLog.dart';
+import 'scheduleWorkload.dart';
+
+class ScheduleDashboard extends StatefulWidget {
+  const ScheduleDashboard({super.key});
+
+  @override
+  State<ScheduleDashboard> createState() => _ScheduleDashboardState();
+}
+
+
+class _ScheduleDashboardState extends State<ScheduleDashboard> {
+
+  String selectedStatus = 'All';
+  final List<String> statusOptions = ['All', 'Pending', 'Progressing', 'Done'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: colors["Ghost"],
+      appBar: AppBar(
+        backgroundColor: colors["RichDimmBlue"],
+        automaticallyImplyLeading: false,
+        title: Text(
+          'Work Scheduler',
+          style: GoogleFonts.notoSans(
+            color: colors["FloralWhite"],
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        centerTitle: true,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              // Mechanics Workload Section
+              Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Mechanics Workload',
+                          style: GoogleFonts.notoSans(
+                            color: Colors.black,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        ElevatedButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const ScheduleWorkloadWidget(),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors["CharcoalNavy"],
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'Manage',
+                            style: GoogleFonts.notoSans(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 20),
+                    Text(
+                      'Pending Jobs',
+                      style: GoogleFonts.notoSans(
+                        color: Colors.black,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 16),
+
+                    // Pending Job
+                    StreamBuilder<List<Jobs>>(
+                      stream: JobsController().getPendingJobs(),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError)
+                          return Text('Error loading pending jobs');
+                        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                          return Center(
+                            child: Text(
+                              'No pending jobs',
+                              style: TextStyle(fontSize: 16),
+                            ),
+                          );
+                        }
+
+                        final pendingJobs = snapshot.data!;
+
+                        return Column(
+                          children: pendingJobs.map((job) {
+                            final serviceId = job.serviceId;
+                            if (serviceId == null ||
+                                serviceId.toString().isEmpty) {
+                              return SizedBox(); // skip this
+                            }
+                            return FutureBuilder<DocumentSnapshot>(
+                              future: FirebaseFirestore.instance
+                                  .collection('services')
+                                  .doc(job.serviceId)
+                                  .get(),
+                              builder: (context, serviceSnapshot) {
+                                if (!serviceSnapshot.hasData) {
+                                  return SizedBox(
+                                    height: 100,
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                }
+
+                                final serviceData =
+                                    serviceSnapshot.data!.data()
+                                        as Map<String, dynamic>?;
+
+                                final serviceType =
+                                    serviceData?['serviceType'] ?? '-';
+                                final vehicleId =
+                                    serviceData?['vehicleId'] ?? '';
+
+                                return FutureBuilder<DocumentSnapshot>(
+                                  future: FirebaseFirestore.instance
+                                      .collection('vehicles')
+                                      .doc(vehicleId)
+                                      .get(),
+                                  builder: (context, vehicleSnapshot) {
+                                    if (!vehicleSnapshot.hasData) {
+                                      return SizedBox(
+                                        height: 100,
+                                        child: Center(
+                                          child: CircularProgressIndicator(),
+                                        ),
+                                      );
+                                    }
+
+                                    final vehicleData =
+                                        vehicleSnapshot.data!.data()
+                                            as Map<String, dynamic>?;
+
+                                    final plateNumber =
+                                        vehicleData?['plateNumber'] ?? '-';
+                                    final brand = vehicleData?['brand'] ?? '-';
+                                    final model = vehicleData?['model'] ?? '-';
+
+                                    // Convert assignDateTime to 12-hour format
+                                    final assignTime = TimeOfDay.fromDateTime(
+                                      job.assignDateTime,
+                                    );
+                                    final formattedTime = assignTime.format(
+                                      context,
+                                    ); // automatically adds AM/PM
+
+                                    final formattedDate =
+                                        '${job.assignDateTime.day}/${job.assignDateTime.month}/${job.assignDateTime.year} || $formattedTime';
+
+                                    final jobWithDetails = job.copyWith(
+                                      title: serviceType,
+                                      vehicleModel: '$brand $model',
+                                      carPlate: plateNumber,
+                                      jobType: serviceType,
+                                      jobDescription: job.jobNotes,
+                                    );
+
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 12.0),
+                                      child: _buildJobCard(
+                                        title: jobWithDetails.title,
+                                        vehicle: '${jobWithDetails.vehicleModel} - ${jobWithDetails.carPlate}',
+                                        mechanic: 'Not Assigned',
+                                        date: formattedDate,
+                                        job: jobWithDetails,
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+
+              // Job Logs Section
+              Container(
+                color: colors["Ghost"],
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Job Logs',
+                          style: GoogleFonts.notoSans(
+                            color: Colors.black,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Container(
+                              width: 180,
+                              height: 40,
+                              padding: EdgeInsets.symmetric(horizontal: 12),
+                              decoration: BoxDecoration(
+                                color: colors["CulturedWhite2"],
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: colors["GrayBlue"]!,
+                                  width: 1,
+                                ),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  value: selectedStatus,
+                                  isExpanded: true,
+                                  items: statusOptions.map((status) {
+                                    return DropdownMenuItem(
+                                      value: status,
+                                      child: Text(status),
+                                    );
+                                  }).toList(),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      selectedStatus = value!;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 20),
+
+                    // Dynamic Job Logs
+                    StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('jobs')
+                          .where('mechanicsId', isNotEqualTo: null)
+                          .where('mechanicsId', isNotEqualTo: '')
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError)
+                          return Text('Error loading jobs');
+                        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                          return Center(
+                            child: Text(
+                              'No jobs found',
+                              style: TextStyle(fontSize: 16),
+                            ),
+                          );
+                        }
+
+                        final jobDocs = snapshot.data!.docs.where((jobDoc) {
+                          final jobData = jobDoc.data() as Map<String, dynamic>;
+                          if (selectedStatus == 'All') return true;
+                          return jobData['jobStatus'] == selectedStatus;
+                        }).toList();
+
+                        return Column(
+                          children: jobDocs.map((jobDoc) {
+                            final jobData =
+                                jobDoc.data() as Map<String, dynamic>;
+                            final jobId = jobDoc.id;
+
+                            final serviceId = (jobData['serviceId'] ?? '')
+                                .toString()
+                                .trim();
+                            if (serviceId.isEmpty) {
+                              return SizedBox();
+                            }
+
+                            // Fetch Service data for each job
+                            return FutureBuilder<DocumentSnapshot>(
+                              future: FirebaseFirestore.instance
+                                  .collection('services')
+                                  .doc(serviceId)
+                                  .get(),
+                              builder: (context, serviceSnapshot) {
+                                if (!serviceSnapshot.hasData) {
+                                  return SizedBox(
+                                    height: 100,
+                                    child: Center(
+                                      child: CircularProgressIndicator(),
+                                    ),
+                                  );
+                                }
+
+                                final serviceData =
+                                    serviceSnapshot.data!.data()
+                                        as Map<String, dynamic>?;
+
+                                final baseJob = Jobs.fromFirestore(jobData, jobId);
+
+                                final job = baseJob.copyWith(
+                                  title: serviceData != null ? serviceData['serviceType'] ?? '-' : '-',
+                                  imageUrl: serviceData != null ? serviceData['attachmentUrl'] : null,
+                                  jobType: serviceData != null ? serviceData['serviceType'] ?? '-' : null,
+                                );
+
+                                Color statusColor;
+                                if (job.jobStatus == 'Pending') {
+                                  statusColor = colors["PureRed"]!;
+                                } else if (job.jobStatus == 'Progressing') {
+                                  statusColor = colors["VibrantOrange"]!;
+                                } else {
+                                  statusColor = colors["VibrantGreen"]!;
+                                }
+
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 16.0),
+                                  child: _buildLogCard(
+                                    job: job,
+                                    statusColor: statusColor,
+                                  ),
+                                );
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildJobCard({
+    required Jobs job,
+    required String title,
+    required String vehicle,
+    required String mechanic,
+    required String date,
+  }) {
+    return Material(
+      elevation: 2,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colors["FloralWhite"],
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors["CharcoalNavy"]!, width: 1),
+        ),
+        padding: EdgeInsets.all(16),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.notoSans(
+                      color: Colors.black,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Vehicle ID: $vehicle',
+                    style: GoogleFonts.notoSans(
+                      color: colors["CharcoalNavy"],
+                      fontSize: 14,
+                    ),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Mechanic: $mechanic',
+                    style: GoogleFonts.notoSans(
+                      color: colors["PureRed"],
+                      fontSize: 14,
+                    ),
+                  ),
+                  SizedBox(height: 8),
+                  Text(
+                    'Reported: $date',
+                    style: GoogleFonts.notoSans(
+                      color: colors["CharcoalNavy"],
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>  WSAssignJobWidget(
+                          jobId: job.id,
+                          vehicleModel: job.vehicleModel,
+                          carPlate: job.carPlate,
+                          jobType: job.jobType,
+                          jobDescription: job.jobDescription,
+                        ),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors["ImperialRed"],
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    minimumSize: Size(78, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  child: Text(
+                    'Assign',
+                    style: GoogleFonts.notoSans(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => WSJobDetailsWidget(job: job),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: colors["MediumGrey"],
+                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    minimumSize: Size(78, 32),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  child: Text(
+                    'See More',
+                    style: GoogleFonts.notoSans(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLogCard({required Jobs job, required Color? statusColor}) {
+    return Material(
+      elevation: 2,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: colors["FloralWhite"],
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: colors["CharcoalNavy"]!, width: 1),
+        ),
+        child: Row(
+          children: [
+            Padding(
+              padding: EdgeInsets.all(16),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.network(
+                  job.imageUrl ?? 'https://picsum.photos/90/90',
+                  width: 90,
+                  height: 90,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(
+                      width: 90,
+                      height: 90,
+                      decoration: BoxDecoration(
+                        color: colors["MediumGrey"],
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Icon(
+                        Icons.image_not_supported,
+                        color: Colors.white,
+                        size: 40,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      job.title,
+                      style: GoogleFonts.notoSans(
+                        color: Colors.black,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    if (job.mechanicsId == null || job.mechanicsId!.isEmpty)
+                      Text('Mechanic: Not Assigned'),
+
+                    FutureBuilder<DocumentSnapshot>(
+                      future:
+                          job.mechanicsId != null && job.mechanicsId!.isNotEmpty
+                          ? FirebaseFirestore.instance
+                                .collection('mechanics')
+                                .doc(job.mechanicsId)
+                                .get()
+                          : null, // can be null if no mechanic assigned
+                      builder: (context, mechanicSnapshot) {
+                        String mechanicName = 'Not Assigned';
+                        if (mechanicSnapshot != null &&
+                            mechanicSnapshot.hasData &&
+                            mechanicSnapshot.data!.exists) {
+                          final data =
+                              mechanicSnapshot.data!.data()
+                                  as Map<String, dynamic>?;
+                          if (data != null) {
+                            mechanicName =
+                                data['mechanicName'] ?? 'Not Assigned';
+                          }
+                        }
+                        return Text(
+                          'Mechanic: $mechanicName',
+                          style: GoogleFonts.notoSans(
+                            color: colors["DarkDimmRed"],
+                            fontSize: 14,
+                          ),
+                        );
+                      },
+                    ),
+                    SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        Icon(
+                          Icons.radio_button_checked,
+                          color: statusColor,
+                          size: 24,
+                        ),
+                        SizedBox(width: 10),
+                        ElevatedButton(
+                          onPressed: () {
+                            if (job.jobStatus == 'Pending') {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      WSPendingLogWidget(job: job),
+                                ),
+                              );
+                            } else if (job.jobStatus == 'Progressing') {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      WSProgressingLogWidget(job: job),
+                                ),
+                              );
+                            } else if (job.jobStatus == 'Done') {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      WSDoneLogWidget(job: job),
+                                ),
+                              );
+                            }
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors["MediumGrey"],
+                            padding: EdgeInsets.all(8),
+                            minimumSize: Size(100, 35),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          child: Text(
+                            'View Details',
+                            style: GoogleFonts.notoSans(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

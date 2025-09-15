@@ -1,0 +1,439 @@
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../../Controller/mechanics_controller.dart';
+import '../../Model/mechanics_model.dart';
+import 'colouring.dart';
+
+class WSAssignJobWidget extends StatefulWidget {
+  final String jobId;
+  final String? vehicleModel;
+  final String? carPlate;
+  final String? jobType;
+  final String? jobDescription;
+
+  const WSAssignJobWidget({
+    super.key,
+    required this.jobId,
+    this.vehicleModel,
+    this.carPlate,
+    this.jobType,
+    this.jobDescription,
+  });
+
+  @override
+  State<WSAssignJobWidget> createState() => _WSAssignJobWidgetState();
+}
+
+class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
+  final TextEditingController _vehicleModelController = TextEditingController();
+  final TextEditingController _carPlateController = TextEditingController();
+  final TextEditingController _jobTypeController = TextEditingController();
+  final TextEditingController _jobDescriptionController =
+      TextEditingController();
+
+  int _mechanicCount = 1;
+  List<String?> _selectedMechanics = [];
+  List<Mechanics> _mechanicsList = [];
+  DateTime _selectedDateTime = DateTime.now();
+  final assignDateTime = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Pre-fill job info
+    _vehicleModelController.text = widget.vehicleModel ?? '';
+    _carPlateController.text = widget.carPlate ?? '';
+    _jobTypeController.text = widget.jobType ?? '';
+    _jobDescriptionController.text = widget.jobDescription ?? '';
+
+    MechanicsController().getAllMechanics().then((list) {
+      setState(() {
+        _mechanicsList = list;
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _vehicleModelController.dispose();
+    _carPlateController.dispose();
+    _jobTypeController.dispose();
+    _jobDescriptionController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep _selectedMechanics length in sync with _mechanicCount
+    while (_selectedMechanics.length < _mechanicCount) {
+      _selectedMechanics.add(null);
+    }
+    while (_selectedMechanics.length > _mechanicCount) {
+      _selectedMechanics.removeLast();
+    }
+
+    return Scaffold(
+      backgroundColor: colors["CulturedWhite1"],
+      appBar: AppBar(
+        backgroundColor: colors["RichDimmBlue"],
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: colors["FloralWhite"],
+            size: 24,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          'Assign Job',
+          style: GoogleFonts.urbanist(
+            color: colors["FloralWhite"],
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        centerTitle: false,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: Container(
+          color: colors["Ghost"],
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  // Vehicle Info Section
+                  _buildSection(
+                    children: [
+                      Text(
+                        'Registered Vehicle Model',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      TextFormField(
+                        controller: _vehicleModelController,
+                        readOnly: true,
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Car Plate',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      TextFormField(
+                        controller: _carPlateController,
+                        readOnly: true,
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // Job Type & Description Section
+                  _buildSection(
+                    children: [
+                      Text(
+                        'Job Type',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      TextFormField(
+                        controller: _jobTypeController,
+                        readOnly: true,
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Job Description',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      TextFormField(
+                        controller: _jobDescriptionController,
+                        readOnly: true,
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // Number of Mechanics Section
+                  _buildSection(
+                    children: [
+                      Text(
+                        'Number of mechanics involved',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Container(
+                            width: 125,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: colors["CulturedWhite2"],
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: colors["GrayBlue"]!),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                IconButton(
+                                  icon: Icon(Icons.remove, size: 14),
+                                  onPressed: () {
+                                    if (_mechanicCount > 1) {
+                                      setState(() {
+                                        _mechanicCount--;
+                                        _selectedMechanics = _selectedMechanics
+                                            .take(_mechanicCount)
+                                            .toList();
+                                      });
+                                    }
+                                  },
+                                  padding: EdgeInsets.zero,
+                                  constraints: BoxConstraints(),
+                                ),
+                                Text(
+                                  _mechanicCount.toString(),
+                                  style: GoogleFonts.urbanist(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: Icon(Icons.add, size: 14),
+                                  onPressed: () {
+                                    setState(() {
+                                      _mechanicCount++;
+                                      _selectedMechanics.add(null);
+                                    });
+                                  },
+                                  padding: EdgeInsets.zero,
+                                  constraints: BoxConstraints(),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // Assign Mechanics Section
+                  _buildSection(
+                    children: [
+                      Text(
+                        'Assign to Mechanic',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Column(
+                        children: List.generate(_mechanicCount, (index) {
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8.0),
+                            child: Container(
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: colors["CulturedWhite2"],
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: colors["GrayBlue"]!),
+                              ),
+                              child: DropdownButtonFormField<String>(
+                                value: _selectedMechanics[index],
+                                items: _mechanicsList.map((mech) {
+                                  return DropdownMenuItem(
+                                    value: mech.id,
+                                    child: Text(mech.mechanicName),
+                                  );
+                                }).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedMechanics[index] = value;
+                                  });
+                                },
+                                decoration: InputDecoration(
+                                  hintText: 'Choose mechanic',
+                                  border: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
+                                ),
+                                icon: Icon(Icons.keyboard_arrow_down),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // Date & Time Section
+                  _buildSection(
+                    children: [
+                      Text(
+                        'Job Assign Date & Time',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      _dateTimeContainer(
+                        '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year} '
+                        '${TimeOfDay.fromDateTime(DateTime.now()).format(context)}',
+                        Icons.access_time,
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // Assign Button
+                  ElevatedButton(
+                    onPressed: _assignJob,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors["ImperialRed"],
+                      minimumSize: Size(double.infinity, 40),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: Text(
+                      'Assign & Notify',
+                      style: GoogleFonts.notoSans(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSection({required List<Widget> children}) {
+    return Container(
+      decoration: BoxDecoration(
+        color: colors["FloralWhite"],
+        borderRadius: BorderRadius.circular(15),
+        boxShadow: [
+          BoxShadow(
+            blurRadius: 4,
+            color: Color(0x33000000),
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
+  // InputDecoration _inputDecoration(String hint) {
+  //   return InputDecoration(
+  //     hintText: hint,
+  //     filled: true,
+  //     fillColor: colors["CulturedWhite2"],
+  //     border: OutlineInputBorder(
+  //       borderRadius: BorderRadius.circular(8),
+  //       borderSide: BorderSide(color: colors["GrayBlue"]!),
+  //     ),
+  //     enabledBorder: OutlineInputBorder(
+  //       borderRadius: BorderRadius.circular(8),
+  //       borderSide: BorderSide(color: colors["GrayBlue"]!),
+  //     ),
+  //     focusedBorder: OutlineInputBorder(
+  //       borderRadius: BorderRadius.circular(8),
+  //       borderSide: BorderSide(color: colors["DarkCyanBlue"]!),
+  //     ),
+  //   );
+  // }
+
+  Widget _dateTimeContainer(String text, IconData icon) {
+    return Container(
+      height: 56,
+      decoration: BoxDecoration(
+        color: colors["CulturedWhite2"],
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors["GrayBlue"]!),
+      ),
+      padding: EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(text, style: GoogleFonts.urbanist(color: Colors.black)),
+          Icon(icon, color: colors["DarkCyanBlue"]),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _assignJob() async {
+    if (_selectedMechanics.any((id) => id == null)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Please assign all mechanics')));
+      return;
+    }
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('jobs')
+          .doc(widget.jobId)
+          .update({
+            'mechanicsId': _selectedMechanics,
+            'assignDateTime': _selectedDateTime,
+            'vehicleModel': _vehicleModelController.text,
+            'carPlate': _carPlateController.text,
+            'jobType': _jobTypeController.text,
+            'jobDescription': _jobDescriptionController.text,
+          });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Job assigned successfully!')));
+      Navigator.pop(context);
+    } catch (e) {
+      print('Error assigning job: $e');
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to assign job')));
+    }
+  }
+}
