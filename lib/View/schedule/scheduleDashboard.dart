@@ -22,6 +22,16 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
   String selectedStatus = 'All';
   final List<String> statusOptions = ['All', 'Pending', 'Progressing', 'Done'];
 
+  String toTitleCase(String text) {
+    if (text.isEmpty) return '';
+    return text
+        .split(' ')
+        .map((word) =>
+    word.isEmpty ? '' : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}')
+        .join(' ');
+  }
+
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -145,8 +155,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                     serviceSnapshot.data!.data()
                                         as Map<String, dynamic>?;
 
-                                final serviceType =
-                                    serviceData?['serviceType'] ?? '-';
+                                final serviceType = toTitleCase(serviceData?['serviceType'] ?? '-');
+
                                 final vehicleId =
                                     serviceData?['vehicleId'] ?? '';
 
@@ -171,8 +181,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                                     final plateNumber =
                                         vehicleData?['plateNumber'] ?? '-';
-                                    final brand = vehicleData?['brand'] ?? '-';
-                                    final model = vehicleData?['model'] ?? '-';
+                                    final brand = toTitleCase(vehicleData?['brand'] ?? '-');
+                                    final model = toTitleCase(vehicleData?['model'] ?? '-');
 
                                     // Convert assignDateTime to 12-hour format
                                     final assignTime = TimeOfDay.fromDateTime(
@@ -185,9 +195,10 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                     final formattedDate =
                                         '${job.assignDateTime.day}/${job.assignDateTime.month}/${job.assignDateTime.year} || $formattedTime';
 
+                                    final vehicleDisplay = '$brand $model';
                                     final jobWithDetails = job.copyWith(
                                       title: serviceType,
-                                      vehicleModel: '$brand $model',
+                                      vehicleModel: vehicleDisplay,
                                       carPlate: plateNumber,
                                       jobType: serviceType,
                                       reportedDateTime: job.assignDateTime,
@@ -341,13 +352,13 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                                 final job = baseJob.copyWith(
                                   title: serviceData != null
-                                      ? serviceData['serviceType'] ?? '-'
+                                      ? toTitleCase(serviceData['serviceType'] ?? '-')
                                       : '-',
                                   imageUrl: serviceData != null
                                       ? serviceData['attachmentUrl']
                                       : null,
                                   jobType: serviceData != null
-                                      ? serviceData['serviceType'] ?? '-'
+                                      ? toTitleCase(serviceData['serviceType'] ?? '-')
                                       : null,
                                 );
 
@@ -596,10 +607,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                           final docs = snapshot.data!;
                           final names = docs
                               .map((doc) {
-                                final data =
-                                    doc.data() as Map<String, dynamic>?;
-                                return data?['mechanicName'] ?? 'Unknown';
-                              })
+                            final data = doc.data() as Map<String, dynamic>?;
+                            return toTitleCase(data?['mechanicName'] ?? 'Unknown');
+                          })
                               .join(", ");
                           return Text(
                             'Mechanic: $names',
