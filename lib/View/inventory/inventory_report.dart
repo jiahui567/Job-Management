@@ -3,9 +3,11 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 enum InventoryReportType { stockLevel, restock, usage }
 
@@ -333,10 +335,40 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     return 'Idle';
   }
 
+  Future<bool> _ensureStoragePermissions() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
+      return true;
+    }
+
+    try {
+      var status = await Permission.storage.status;
+      if (status.isGranted || status.isLimited) {
+        return true;
+      }
+
+      status = await Permission.storage.request();
+      return status.isGranted || status.isLimited;
+    } catch (e, st) {
+      debugPrint('Failed to request storage permission: $e\n$st');
+      return false;
+    }
+  }
+
   Future<void> _exportCsv() async {
     if (_reportEntries.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('No report data to export.')),
+      );
+      return;
+    }
+
+    final hasStoragePermission = await _ensureStoragePermissions();
+    if (!hasStoragePermission) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Storage permission is required to export the report.'),
+        ),
       );
       return;
     }
@@ -354,35 +386,30 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     }
 
     final filename =
-        'inventory_${_selectedType.name}_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
+        'inventory_${_selectedType.name}_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}';
+    final displayName = '$filename.csv';
     final bytes = Uint8List.fromList(utf8.encode(buffer.toString()));
 
     try {
       final savedPath = await FileSaver.instance.saveFile(
         name: filename,
         bytes: bytes,
-        mimeType: MimeType.csv,
         ext: 'csv',
+        mimeType: MimeType.csv,
+        saveInDownloads: true,
       );
 
-      debugPrint(
-        'Inventory report exported to '
-        '${savedPath == null || savedPath.isEmpty ? '(path unavailable)' : savedPath}.',
-      );
+      final resolvedPath =
+          (savedPath != null && savedPath.isNotEmpty)
+              ? savedPath
+              : '/storage/emulated/0/Download/$displayName';
+
+      debugPrint('Inventory report exported to $resolvedPath.');
 
       if (!mounted) return;
 
-      final messageLines = [
-        if (savedPath != null && savedPath.isNotEmpty)
-          'Report exported to $savedPath'
-        else
-          'Report exported as $filename',
-        'Android: /storage/emulated/0/Download/',
-        'iOS: Downloads folder in the Files app.',
-      ];
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(messageLines.join('\n'))),
+        SnackBar(content: Text('Report saved to: $resolvedPath')),
       );
     } catch (e) {
       if (!mounted) return;
