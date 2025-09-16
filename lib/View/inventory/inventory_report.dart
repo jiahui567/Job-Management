@@ -33,17 +33,6 @@ Color _accentColorForType(InventoryReportType type) {
   }
 }
 
-IconData _iconForType(InventoryReportType type) {
-  switch (type) {
-    case InventoryReportType.stockLevel:
-      return Icons.inventory_2_outlined;
-    case InventoryReportType.restock:
-      return Icons.autorenew_rounded;
-    case InventoryReportType.usage:
-      return Icons.insights_rounded;
-  }
-}
-
 class IVInventoryReportWidget extends StatefulWidget {
   const IVInventoryReportWidget({super.key});
 
@@ -268,7 +257,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           stockValue: stockValue,
           referenceDate:
               data.lastRestocked ?? data.requestedDate ?? data.expectedDateNeeded,
-          location: data.department,
           notes: null,
           usageRate: null,
           minStock: data.minStock,
@@ -287,7 +275,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           unitValue: unitValue,
           stockValue: stockValue,
           referenceDate: data.lastRestocked,
-          location: data.lastWarehouse ?? data.department,
           notes: data.lastNotes,
           usageRate: null,
           minStock: data.minStock,
@@ -305,7 +292,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           unitValue: unitValue,
           stockValue: stockValue,
           referenceDate: referenceDate,
-          location: data.department,
           notes: data.lastNotes,
           usageRate: data.usageRate,
           minStock: data.minStock,
@@ -396,7 +382,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
         bytes: bytes,
         ext: 'csv',
         mimeType: MimeType.csv,
-        saveInDownloads: true,
       );
 
       final resolvedPath =
@@ -419,93 +404,156 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     }
   }
 
-  List<String> _csvHeaders() {
-    switch (_selectedType) {
+  List<_ReportColumn> _columnsForType(InventoryReportType type) {
+    String cleanText(String? value) {
+      if (value == null) return 'N/A';
+      final trimmed = value.trim();
+      if (trimmed.isEmpty) return 'N/A';
+      return trimmed.replaceAll('\n', ' ');
+    }
+
+    String cleanNumber(num? value) {
+      if (value == null) return 'N/A';
+      return _numberFormat.format(value);
+    }
+
+    String cleanCurrency(double? value) {
+      if (value == null) return 'N/A';
+      return _currencyFormat.format(value);
+    }
+
+    String cleanDate(DateTime? value) {
+      if (value == null) return 'N/A';
+      return _dateFormat.format(value);
+    }
+
+    String cleanUsage(double? value) {
+      if (value == null) return 'N/A';
+      return value.toStringAsFixed(2);
+    }
+
+    switch (type) {
       case InventoryReportType.stockLevel:
         return [
-          'Part Name',
-          'Part ID',
-          'Category',
-          'Quantity',
-          'Min Stock',
-          'Status',
-          'Unit Value',
-          'Stock Value',
-          'Last Updated',
-          'Location',
+          _ReportColumn(
+            label: 'Part Name',
+            valueBuilder: (entry) => cleanText(entry.partName),
+          ),
+          _ReportColumn(
+            label: 'Part ID',
+            valueBuilder: (entry) => cleanText(entry.partId),
+          ),
+          _ReportColumn(
+            label: 'Category',
+            valueBuilder: (entry) => cleanText(entry.category),
+          ),
+          _ReportColumn(
+            label: 'Quantity',
+            valueBuilder: (entry) => cleanNumber(entry.quantity),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Min Stock',
+            valueBuilder: (entry) => cleanNumber(entry.minStock),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Status',
+            valueBuilder: (entry) => cleanText(entry.status),
+          ),
+          _ReportColumn(
+            label: 'Unit Value',
+            valueBuilder: (entry) => cleanCurrency(entry.unitValue),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Stock Value',
+            valueBuilder: (entry) => cleanCurrency(entry.stockValue),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Last Updated',
+            valueBuilder: (entry) => cleanDate(entry.referenceDate),
+          ),
         ];
       case InventoryReportType.restock:
         return [
-          'Part Name',
-          'Part ID',
-          'Quantity',
-          'Restocked On',
-          'Location',
-          'Unit Value',
-          'Stock Value',
-          'Notes',
+          _ReportColumn(
+            label: 'Part Name',
+            valueBuilder: (entry) => cleanText(entry.partName),
+          ),
+          _ReportColumn(
+            label: 'Part ID',
+            valueBuilder: (entry) => cleanText(entry.partId),
+          ),
+          _ReportColumn(
+            label: 'Quantity',
+            valueBuilder: (entry) => cleanNumber(entry.quantity),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Restocked On',
+            valueBuilder: (entry) => cleanDate(entry.referenceDate),
+          ),
+          _ReportColumn(
+            label: 'Unit Value',
+            valueBuilder: (entry) => cleanCurrency(entry.unitValue),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Stock Value',
+            valueBuilder: (entry) => cleanCurrency(entry.stockValue),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Notes',
+            valueBuilder: (entry) => cleanText(entry.notes),
+          ),
         ];
       case InventoryReportType.usage:
         return [
-          'Part Name',
-          'Part ID',
-          'Quantity',
-          'Usage Rate',
-          'Usage Status',
-          'Last Activity',
-          'Stock Value',
-          'Location',
+          _ReportColumn(
+            label: 'Part Name',
+            valueBuilder: (entry) => cleanText(entry.partName),
+          ),
+          _ReportColumn(
+            label: 'Part ID',
+            valueBuilder: (entry) => cleanText(entry.partId),
+          ),
+          _ReportColumn(
+            label: 'Quantity',
+            valueBuilder: (entry) => cleanNumber(entry.quantity),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Usage Rate',
+            valueBuilder: (entry) => cleanUsage(entry.usageRate),
+            isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Usage Status',
+            valueBuilder: (entry) => cleanText(entry.status),
+          ),
+          _ReportColumn(
+            label: 'Last Activity',
+            valueBuilder: (entry) => cleanDate(entry.referenceDate),
+          ),
+          _ReportColumn(
+            label: 'Stock Value',
+            valueBuilder: (entry) => cleanCurrency(entry.stockValue),
+            isNumeric: true,
+          ),
         ];
     }
   }
 
-  List<String> _csvRowForEntry(_ReportEntry entry) {
-    final quantity = entry.quantity.toString();
-    final unitValue =
-        entry.unitValue != null ? _currencyFormat.format(entry.unitValue) : '';
-    final stockValue =
-        entry.stockValue != null ? _currencyFormat.format(entry.stockValue) : '';
-    final dateString =
-        entry.referenceDate != null ? _dateFormat.format(entry.referenceDate!) : '';
+  List<String> _csvHeaders() =>
+      _columnsForType(_selectedType).map((column) => column.label).toList();
 
-    switch (entry.type) {
-      case InventoryReportType.stockLevel:
-        return [
-          entry.partName,
-          entry.partId ?? '',
-          entry.category ?? '',
-          quantity,
-          entry.minStock?.toString() ?? '',
-          entry.status ?? '',
-          unitValue,
-          stockValue,
-          dateString,
-          entry.location ?? '',
-        ];
-      case InventoryReportType.restock:
-        return [
-          entry.partName,
-          entry.partId ?? '',
-          quantity,
-          dateString,
-          entry.location ?? '',
-          unitValue,
-          stockValue,
-          entry.notes ?? '',
-        ];
-      case InventoryReportType.usage:
-        return [
-          entry.partName,
-          entry.partId ?? '',
-          quantity,
-          entry.usageRate?.toStringAsFixed(2) ?? '',
-          entry.status ?? '',
-          dateString,
-          stockValue,
-          entry.location ?? '',
-        ];
-    }
-  }
+  List<String> _csvRowForEntry(_ReportEntry entry) =>
+      _columnsForType(entry.type)
+          .map((column) => column.valueBuilder(entry))
+          .toList();
 
   String _escapeCsvField(String value) {
     final needsQuotes =
@@ -574,7 +622,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     );
   }
 
-  Widget _buildResultBody() {
+  Widget _buildResultBody(BuildContext context) {
     if (_isLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 32),
@@ -632,21 +680,85 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       );
     }
 
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      padding: EdgeInsets.zero,
-      itemCount: _reportEntries.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        final entry = _reportEntries[index];
-        return _ReportEntryCard(
-          entry: entry,
-          currencyFormat: _currencyFormat,
-          numberFormat: _numberFormat,
-          dateFormat: _dateFormat,
-        );
-      },
+    final columns = _columnsForType(_selectedType);
+    final accent = _accentColorForType(_selectedType);
+    final availableWidth = MediaQuery.of(context).size.width - 64;
+
+    final dataColumns = columns
+        .map(
+          (column) => DataColumn(
+            numeric: column.isNumeric,
+            label: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                column.label,
+                textAlign:
+                    column.isNumeric ? TextAlign.right : TextAlign.left,
+                style: GoogleFonts.urbanist(
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ),
+        )
+        .toList();
+
+    final dataRows = _reportEntries
+        .map(
+          (entry) => DataRow(
+            cells: columns
+                .map(
+                  (column) => DataCell(
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minWidth: 80),
+                      child: Text(
+                        column.valueBuilder(entry),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: true,
+                        textAlign:
+                            column.isNumeric ? TextAlign.right : TextAlign.left,
+                        style: GoogleFonts.urbanist(
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF3B2E5A),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
+        )
+        .toList();
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: availableWidth > 0 ? availableWidth : 0.0,
+          ),
+          child: Material(
+            color: Colors.white,
+            child: DataTable(
+              headingRowColor: MaterialStateProperty.all(accent),
+              dataRowColor: MaterialStateProperty.all(Colors.white),
+              showBottomBorder: true,
+              dividerThickness: 1.2,
+              columnSpacing: 24,
+              horizontalMargin: 16,
+              dataRowMinHeight: 52,
+              dataRowMaxHeight: 72,
+              columns: dataColumns,
+              rows: dataRows,
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -973,7 +1085,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
                               color: const Color(0xFF021036),
                             ),
                             const SizedBox(height: 16),
-                            _buildResultBody(),
+                            _buildResultBody(context),
                           ],
                         ),
                       ),
@@ -985,283 +1097,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _ReportEntryCard extends StatelessWidget {
-  const _ReportEntryCard({
-    required this.entry,
-    required this.currencyFormat,
-    required this.numberFormat,
-    required this.dateFormat,
-  });
-
-  final _ReportEntry entry;
-  final NumberFormat currencyFormat;
-  final NumberFormat numberFormat;
-  final DateFormat dateFormat;
-
-  @override
-  Widget build(BuildContext context) {
-    final accent = _accentColorForType(entry.type);
-    final icon = _iconForType(entry.type);
-
-    final metrics = _buildMetrics(accent);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withOpacity(0.25), width: 1.2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: accent.withOpacity(0.15),
-                  shape: BoxShape.circle,
-                ),
-                padding: const EdgeInsets.all(10),
-                child: Icon(icon, color: accent, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.partName,
-                      style: GoogleFonts.urbanist(
-                        fontWeight: FontWeight.w800,
-                        color: const Color(0xFF161C24),
-                        fontSize: 16,
-                      ),
-                    ),
-                    if ((entry.partId ?? '').isNotEmpty)
-                      Text(
-                        'Part No: ${entry.partId}',
-                        style: GoogleFonts.urbanist(
-                          fontWeight: FontWeight.w500,
-                          color: const Color(0xFF57636C),
-                          fontSize: 12,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (entry.status != null && entry.status!.isNotEmpty)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: accent.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    entry.status!,
-                    style: GoogleFonts.urbanist(
-                      fontWeight: FontWeight.w700,
-                      color: accent,
-                      fontSize: 12,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          if ((entry.category ?? '').isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                Chip(
-                  label: Text(
-                    entry.category!,
-                    style: GoogleFonts.urbanist(
-                      fontWeight: FontWeight.w600,
-                      color: const Color(0xFF233D4A),
-                      fontSize: 12,
-                    ),
-                  ),
-                  backgroundColor: const Color(0xFFE6F2FF),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: metrics.map((m) => _MetricTile(metric: m)).toList(),
-          ),
-          if ((entry.notes ?? '').isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8F9FB),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                entry.notes!,
-                style: GoogleFonts.urbanist(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: const Color(0xFF444B54),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  List<_Metric> _buildMetrics(Color accent) {
-    final metrics = <_Metric>[
-      _Metric(
-        label: 'Quantity',
-        value: numberFormat.format(entry.quantity),
-        icon: Icons.inventory_2_rounded,
-        color: accent,
-      ),
-    ];
-
-    if (entry.minStock != null) {
-      metrics.add(
-        _Metric(
-          label: 'Min Stock',
-          value: numberFormat.format(entry.minStock!),
-          icon: Icons.stacked_bar_chart_rounded,
-          color: const Color(0xFF8E24AA),
-        ),
-      );
-    }
-
-    if (entry.unitValue != null) {
-      metrics.add(
-        _Metric(
-          label: 'Unit Value',
-          value: currencyFormat.format(entry.unitValue!),
-          icon: Icons.price_change_rounded,
-          color: const Color(0xFF2E7D32),
-        ),
-      );
-    }
-
-    if (entry.stockValue != null) {
-      metrics.add(
-        _Metric(
-          label: 'Stock Value',
-          value: currencyFormat.format(entry.stockValue!),
-          icon: Icons.attach_money_rounded,
-          color: const Color(0xFF1565C0),
-        ),
-      );
-    }
-
-    if (entry.referenceDate != null) {
-      final label = entry.type == InventoryReportType.restock
-          ? 'Restocked On'
-          : entry.type == InventoryReportType.usage
-              ? 'Last Activity'
-              : 'Last Updated';
-      metrics.add(
-        _Metric(
-          label: label,
-          value: dateFormat.format(entry.referenceDate!),
-          icon: Icons.event_available_rounded,
-          color: const Color(0xFF455A64),
-        ),
-      );
-    }
-
-    if (entry.location != null && entry.location!.isNotEmpty) {
-      metrics.add(
-        _Metric(
-          label: 'Location',
-          value: entry.location!,
-          icon: Icons.location_on_outlined,
-          color: const Color(0xFFEF6C00),
-        ),
-      );
-    }
-
-    if (entry.usageRate != null) {
-      metrics.add(
-        _Metric(
-          label: 'Usage Rate',
-          value: entry.usageRate!.toStringAsFixed(2),
-          icon: Icons.show_chart_rounded,
-          color: const Color(0xFF6A1B9A),
-        ),
-      );
-    }
-
-    return metrics;
-  }
-}
-
-class _MetricTile extends StatelessWidget {
-  const _MetricTile({required this.metric});
-
-  final _Metric metric;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minWidth: 120),
-      decoration: BoxDecoration(
-        color: metric.color.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(metric.icon, size: 16, color: metric.color),
-              const SizedBox(width: 6),
-              Text(
-                metric.label,
-                style: GoogleFonts.urbanist(
-                  fontWeight: FontWeight.w600,
-                  color: metric.color.withOpacity(0.9),
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            metric.value,
-            style: GoogleFonts.urbanist(
-              fontWeight: FontWeight.w800,
-              color: const Color(0xFF212B36),
-              fontSize: 16,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1354,7 +1189,6 @@ class _ReportEntry {
     required this.unitValue,
     required this.stockValue,
     required this.referenceDate,
-    required this.location,
     required this.notes,
     required this.usageRate,
     required this.minStock,
@@ -1369,25 +1203,22 @@ class _ReportEntry {
   final double? unitValue;
   final double? stockValue;
   final DateTime? referenceDate;
-  final String? location;
   final String? notes;
   final double? usageRate;
   final int? minStock;
   final String? status;
 }
 
-class _Metric {
-  const _Metric({
+class _ReportColumn {
+  const _ReportColumn({
     required this.label,
-    required this.value,
-    required this.icon,
-    required this.color,
+    required this.valueBuilder,
+    this.isNumeric = false,
   });
 
   final String label;
-  final String value;
-  final IconData icon;
-  final Color color;
+  final String Function(_ReportEntry entry) valueBuilder;
+  final bool isNumeric;
 }
 
 class _SparePartReportData {
@@ -1396,7 +1227,6 @@ class _SparePartReportData {
     required this.partName,
     required this.partId,
     required this.category,
-    required this.department,
     required this.quantity,
     required this.minStock,
     required this.cost,
@@ -1407,7 +1237,6 @@ class _SparePartReportData {
     required this.expectedDateNeeded,
     required this.lastRestocked,
     required this.lastUsed,
-    required this.lastWarehouse,
     required this.lastNotes,
   });
 
@@ -1415,7 +1244,6 @@ class _SparePartReportData {
   final String partName;
   final String? partId;
   final String? category;
-  final String? department;
   final int quantity;
   final int? minStock;
   final double? cost;
@@ -1426,7 +1254,6 @@ class _SparePartReportData {
   final DateTime? expectedDateNeeded;
   final DateTime? lastRestocked;
   final DateTime? lastUsed;
-  final String? lastWarehouse;
   final String? lastNotes;
 
   factory _SparePartReportData.fromSnapshot(
@@ -1437,7 +1264,6 @@ class _SparePartReportData {
       partName: _parseString(data['partName']) ?? 'Untitled Part',
       partId: _parseString(data['partId']),
       category: _parseString(data['category']),
-      department: _parseString(data['department']),
       quantity: _parseInt(data['quantity']),
       minStock: _parseIntNullable(data['minStock']),
       cost: _parseDouble(data['cost']),
@@ -1448,7 +1274,6 @@ class _SparePartReportData {
       expectedDateNeeded: _parseDate(data['expectedDateNeeded']),
       lastRestocked: _parseDate(data['lastRestocked']),
       lastUsed: _parseDate(data['lastUsed'] ?? data['usageDate']),
-      lastWarehouse: _parseString(data['lastWarehouse']),
       lastNotes: _parseString(data['lastNotes']),
     );
   }
