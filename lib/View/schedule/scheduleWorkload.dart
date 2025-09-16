@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/schedule/doneLog.dart';
-import 'package:flutter_flow/View/schedule/pendingLog.dart';
+import 'package:flutter_flow/View/schedule/jobLogs.dart';
 import 'package:flutter_flow/View/schedule/progressingLog.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -581,7 +581,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => WSPendingLogWidget(job: job),
+                        builder: (context) => WSJobLogWidget(job: job),
                       ),
                     );
                   }

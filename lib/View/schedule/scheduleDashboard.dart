@@ -7,7 +7,7 @@ import 'assignJob.dart';
 import 'colouring.dart';
 import 'doneLog.dart';
 import 'jobDetails.dart';
-import 'pendingLog.dart';
+import 'jobLogs.dart';
 import 'progressingLog.dart';
 import 'scheduleWorkload.dart';
 
@@ -628,7 +628,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) =>
-                                      WSPendingLogWidget(job: job),
+                                      WSJobLogWidget(job: job),
                                 ),
                               );
                             } else if (job.jobStatus == 'Progressing') {

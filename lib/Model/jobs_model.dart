@@ -6,13 +6,14 @@ class Jobs {
   final String jobStatus;
   final List<String> mechanicsId;
   final String serviceId;
+  final String? reassignNotes;
 
   final String? vehicleModel;
   final String? carPlate;
   final String? jobType;
   final String? jobDescription;
   final DateTime? reportedDateTime;
-  final String title; // vehicle/service title
+  final String title; // vehicle/service type
   final String? imageUrl;
 
   Jobs({
@@ -22,6 +23,7 @@ class Jobs {
     required this.mechanicsId,
     required this.serviceId,
     required this.title,
+    this.reassignNotes,
     this.imageUrl,
     this.carPlate,
     this.jobType,
@@ -31,11 +33,11 @@ class Jobs {
   });
 
   factory Jobs.fromFirestore(
-      Map<String, dynamic> data,
-      String documentId, {
-        String? title,
-        String? imageUrl,
-      }) {
+    Map<String, dynamic> data,
+    String documentId, {
+    String? title,
+    String? imageUrl,
+  }) {
     DateTime? reportedDateTime;
 
     // If the service info exists inside the job snapshot
@@ -62,11 +64,9 @@ class Jobs {
       reportedDateTime: reportedDateTime,
       title: title ?? '-',
       imageUrl: imageUrl,
+      reassignNotes: data['reassignNotes'],
     );
   }
-
-
-
 
   Jobs copyWith({
     String? title,
@@ -81,6 +81,7 @@ class Jobs {
     String? jobStatus,
     String? serviceId,
     List<String>? mechanicsId,
+    String? reassignNotes,
   }) {
     return Jobs(
       id: id ?? this.id,
@@ -95,6 +96,7 @@ class Jobs {
       reportedDateTime: reportedDateTime ?? this.reportedDateTime,
       title: title ?? this.title,
       imageUrl: imageUrl ?? this.imageUrl,
+      reassignNotes: reassignNotes ?? this.reassignNotes,
     );
   }
 }
