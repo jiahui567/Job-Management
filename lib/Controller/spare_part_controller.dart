@@ -179,4 +179,112 @@ class SparePartController {
     }
   }
 
+
+  Future<StockValueMetrics> fetchStockValueMetrics() async {
+    final _col = FirebaseFirestore.instance.collection('spare_parts');
+    final snap = await _col.get();
+
+    int totalSkus = snap.docs.length;
+    int totalUnits = 0;
+    double totalCost = 0.0;
+    double totalSales = 0.0;
+
+    final Map<String, int> skuByCat = {};
+    final Map<String, int> unitsByCat = {};
+    final Map<String, double> costByCat = {};
+    final Map<String, double> salesByCat = {};
+    final Map<String, double> sellUnitPriceSumByCat = {};
+    for (final d in snap.docs) {
+      final data = d.data();
+
+      final qty  = _asInt(data['quantity']);
+      final cost = _asDouble(data['cost']);           // unit cost
+      final sell = _asDouble(data['sellPrice']);   // unit selling price
+      final cat  = (data['category'] ?? 'Uncategorized').toString();
+
+      final itemCost  = qty * cost;
+      final itemSales = qty * sell;
+
+      totalUnits += qty;
+      totalCost  += itemCost;
+      totalSales += itemSales;
+
+      skuByCat.update(cat,   (v) => v + 1,    ifAbsent: () => 1);
+      unitsByCat.update(cat, (v) => v + qty,  ifAbsent: () => qty);
+      costByCat.update(cat,  (v) => v + itemCost,  ifAbsent: () => itemCost);
+      salesByCat.update(cat, (v) => v + itemSales, ifAbsent: () => itemSales);
+      sellUnitPriceSumByCat.update(cat, (v) => v + sell, ifAbsent: () => sell);
+    }
+
+    final categories = <CategoryStat>[];
+    for (final cat in {...skuByCat.keys, ...unitsByCat.keys, ...costByCat.keys, ...salesByCat.keys}) {
+      final skus   = skuByCat[cat] ?? 0;
+      final units  = unitsByCat[cat] ?? 0;
+      final cost   = costByCat[cat] ?? 0.0;
+      final sales  = salesByCat[cat] ?? 0.0;
+      final gp     = sales - cost;
+      final margin = sales > 0 ? (gp / sales) * 100.0 : 0.0;
+
+      final avgCost = units > 0 ? (cost / units) : 0.0;
+      final avgSell = units > 0 ? (sales / units) : 0.0;
+      final sumSellUnit = sellUnitPriceSumByCat[cat] ?? 0.0;
+      final avgSellUnit = skus > 0 ? (sumSellUnit / skus) : 0.0;
+      categories.add(CategoryStat(
+        name: cat,
+        skuCount: skus,
+        totalUnits: units,
+        totalCost: cost,
+        totalSales: sales,
+        grossProfit: gp,
+        marginPct: margin,
+        avgCostWeighted: avgCost,
+        avgSellWeighted: avgSell,
+        avgSellUnit: avgSellUnit,
+      ));
+    }
+
+    CategoryStat? highestCostCategory;
+    CategoryStat? lowestCostCategory;
+    CategoryStat? highestSalesCategory;
+    CategoryStat? highestMarginCategory;
+
+    if (categories.isNotEmpty) {
+      final byCost   = [...categories]..sort((a, b) => b.totalCost.compareTo(a.totalCost));
+      highestCostCategory = byCost.first;
+      lowestCostCategory  = byCost.last;
+
+      final bySales  = [...categories]..sort((a, b) => b.totalSales.compareTo(a.totalSales));
+      highestSalesCategory = bySales.first;
+
+      final byMargin = [...categories]..sort((a, b) => b.marginPct.compareTo(a.marginPct));
+      highestMarginCategory = byMargin.first;
+    }
+
+    final grossProfit = totalSales - totalCost;
+    final marginPct   = totalSales > 0 ? (grossProfit / totalSales) * 100.0 : 0.0;
+
+    return StockValueMetrics(
+      totalSkus: totalSkus,
+      totalUnits: totalUnits,
+      totalCost: totalCost,
+      totalSales: totalSales,
+      grossProfit: grossProfit,
+      marginPct: marginPct,
+      categories: categories,
+      highestCostCategory: highestCostCategory,
+      highestSalesCategory: highestSalesCategory,
+      highestMarginCategory: highestMarginCategory,
+      lowestCostCategory: lowestCostCategory,
+    );
+  }
+
+  int _asInt(dynamic v) {
+    if (v is int) return v;
+    return int.tryParse('$v') ?? 0;
+  }
+  double _asDouble(dynamic v) {
+    if (v is num) return v.toDouble();
+    return double.tryParse('$v') ?? 0.0;
+  }
+
 }

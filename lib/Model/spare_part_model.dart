@@ -51,3 +51,64 @@ class SparePart {
     'requestedDate':requestedDate,
   };
 }
+
+class CategoryStat {
+  final String name;
+
+  final int skuCount;
+  final int totalUnits;
+
+  // Values
+  final double totalCost;      // Σ (qty * cost)
+  final double totalSales;     // Σ (qty * sellingPrice)
+  final double grossProfit;    // totalSales - totalCost
+  final double marginPct;      // (grossProfit / totalSales) * 100 (0 if sales==0)
+
+  // Weighted averages by units
+  final double avgCostWeighted;       // totalCost / totalUnits
+  final double avgSellWeighted;       // totalSales / totalUnits
+  final double avgSellUnit;
+  const CategoryStat({
+    required this.name,
+    required this.skuCount,
+    required this.totalUnits,
+    required this.totalCost,
+    required this.totalSales,
+    required this.grossProfit,
+    required this.marginPct,
+    required this.avgCostWeighted,
+    required this.avgSellWeighted,
+    required this.avgSellUnit,
+  });
+}
+
+class StockValueMetrics {
+  final int totalSkus;
+  final int totalUnits;
+
+  final double totalCost;      // inventory value at cost
+  final double totalSales;     // potential sales value
+  final double grossProfit;    // totalSales - totalCost
+  final double marginPct;      // (grossProfit / totalSales) * 100
+
+  final List<CategoryStat> categories;
+  final CategoryStat? highestCostCategory;    // by totalCost
+  final CategoryStat? highestSalesCategory;   // by totalSales
+  final CategoryStat? highestMarginCategory;  // by marginPct
+  final CategoryStat? lowestCostCategory;  // by marginPct
+
+  const StockValueMetrics({
+    required this.totalSkus,
+    required this.totalUnits,
+    required this.totalCost,
+    required this.totalSales,
+    required this.grossProfit,
+    required this.marginPct,
+    required this.categories,
+    required this.highestCostCategory,
+    required this.highestSalesCategory,
+    required this.highestMarginCategory,
+    required this.lowestCostCategory,
+
+  });
+}
