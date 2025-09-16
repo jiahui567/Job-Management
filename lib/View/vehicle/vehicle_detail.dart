@@ -153,7 +153,7 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                     color: Color(0xFFb60000),
                     icon: Icon(
                       Icons.delete_forever,
-                      color: Colors.white,
+                      color: Colors.red,
                       size: 24,
                     ),
                     onPressed: () async {

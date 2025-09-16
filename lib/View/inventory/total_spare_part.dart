@@ -12,7 +12,8 @@ import 'add_new_part.dart';
 
 class IVTotalSparePartWidget extends StatefulWidget {
   final String filter;
-  const IVTotalSparePartWidget({super.key,required this.filter});
+  final String? initialCategory;
+  const IVTotalSparePartWidget({super.key,required this.filter,this.initialCategory});
 
   @override
   State<IVTotalSparePartWidget> createState() => _IVTotalSparePartWidgetState();
@@ -45,6 +46,8 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   @override
   void initState() {
     super.initState();
+    _selectedCategory = widget.initialCategory;
+
     _loadFuture = _fetch(sparePartController).then((data) {
       _allParts = data;
       _applyAll();
@@ -350,6 +353,17 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                 ),
               ),
             ),
+            if (_selectedCategory != null && _selectedCategory!.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InputChip(
+                    label: Text('Category: ${_selectedCategory!}'),
+                    onDeleted: () { setState(() => _selectedCategory = null); _applyAll(); },
+                  ),
+                ),
+              ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
