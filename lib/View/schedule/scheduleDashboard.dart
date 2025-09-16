@@ -24,11 +24,13 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
     if (text.isEmpty) return '';
     return text
         .split(' ')
-        .map((word) =>
-    word.isEmpty ? '' : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}')
+        .map(
+          (word) => word.isEmpty
+              ? ''
+              : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
+        )
         .join(' ');
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +155,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                     serviceSnapshot.data!.data()
                                         as Map<String, dynamic>?;
 
-                                final serviceType = toTitleCase(serviceData?['serviceType'] ?? '-');
+                                final serviceType = toTitleCase(
+                                  serviceData?['serviceType'] ?? '-',
+                                );
 
                                 final vehicleId =
                                     serviceData?['vehicleId'] ?? '';
@@ -179,16 +183,22 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                                     final plateNumber =
                                         vehicleData?['plateNumber'] ?? '-';
-                                    final brand = toTitleCase(vehicleData?['brand'] ?? '-');
-                                    final model = toTitleCase(vehicleData?['model'] ?? '-');
+                                    final brand = toTitleCase(
+                                      vehicleData?['brand'] ?? '-',
+                                    );
+                                    final model = toTitleCase(
+                                      vehicleData?['model'] ?? '-',
+                                    );
 
                                     // Convert assignDateTime to 12-hour format
                                     final assignTime = TimeOfDay.fromDateTime(
                                       job.assignDateTime,
                                     );
+
                                     final formattedTime = assignTime.format(
                                       context,
-                                    ); // automatically adds AM/PM
+                                    );
+                                    // automatically adds AM/PM
 
                                     final formattedDate =
                                         '${job.assignDateTime.day}/${job.assignDateTime.month}/${job.assignDateTime.year} || $formattedTime';
@@ -350,13 +360,17 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                                 final job = baseJob.copyWith(
                                   title: serviceData != null
-                                      ? toTitleCase(serviceData['serviceType'] ?? '-')
+                                      ? toTitleCase(
+                                          serviceData['serviceType'] ?? '-',
+                                        )
                                       : '-',
                                   imageUrl: serviceData != null
                                       ? serviceData['attachmentUrl']
                                       : null,
                                   jobType: serviceData != null
-                                      ? toTitleCase(serviceData['serviceType'] ?? '-')
+                                      ? toTitleCase(
+                                          serviceData['serviceType'] ?? '-',
+                                        )
                                       : null,
                                 );
 
@@ -461,7 +475,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                         .collection('services')
                         .doc(job.serviceId)
                         .get();
-                    final remarks = serviceDoc.exists ? serviceDoc['remarks'] ?? '' : '';
+                    final remarks = serviceDoc.exists
+                        ? serviceDoc['remarks'] ?? ''
+                        : '';
                     Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -499,7 +515,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                       context,
                       MaterialPageRoute(
                         builder: (context) => WSJobDetailsWidget(
-                          job: job, // pass the job that includes reportedDateTime
+                          // pass the job that includes reportedDateTime
+                          job: job,
                         ),
                       ),
                     );
@@ -605,9 +622,12 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                           final docs = snapshot.data!;
                           final names = docs
                               .map((doc) {
-                            final data = doc.data() as Map<String, dynamic>?;
-                            return toTitleCase(data?['mechanicName'] ?? 'Unknown');
-                          })
+                                final data =
+                                    doc.data() as Map<String, dynamic>?;
+                                return toTitleCase(
+                                  data?['mechanicName'] ?? 'Unknown',
+                                );
+                              })
                               .join(", ");
                           return Text(
                             'Mechanic: $names',
@@ -631,7 +651,9 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                         SizedBox(width: 10),
                         ElevatedButton(
                           onPressed: () {
-                            if (job.jobStatus == 'Pending' || job.jobStatus == 'Progressing' || job.jobStatus == 'Done') {
+                            if (job.jobStatus == 'Pending' ||
+                                job.jobStatus == 'Progressing' ||
+                                job.jobStatus == 'Done') {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(

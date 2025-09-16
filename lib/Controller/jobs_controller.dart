@@ -28,8 +28,7 @@ class JobsController {
           )
           .where(
             (job) =>
-                job.mechanicsId.isNotEmpty &&
-                job.mechanicsId == mechanicId &&
+                job.mechanicsId.contains(mechanicId) &&
                 job.assignDateTime.month == month &&
                 job.assignDateTime.year == year,
           )
@@ -44,10 +43,32 @@ class JobsController {
         .where('jobStatus', isEqualTo: 'Pending')
         .where('mechanicsId', isEqualTo: '')
         .snapshots()
-        .map((snapshot) =>
-        snapshot.docs.map((doc) {
-          final data = doc.data();
-          return Jobs.fromFirestore(data, doc.id);
-        }).toList());
+        .map(
+          (snapshot) => snapshot.docs.map((doc) {
+            final data = doc.data();
+            return Jobs.fromFirestore(data, doc.id);
+          }).toList(),
+        );
+  }
+
+  Future<List<Jobs>> getJobsByMechanicOnce({
+    required String mechanicId,
+    required int month,
+    required int year,
+  }) async {
+    final snapshot = await _jobsCollection.get(); // get all jobs once
+    final jobs = snapshot.docs
+        .map(
+          (doc) =>
+              Jobs.fromFirestore(doc.data() as Map<String, dynamic>, doc.id),
+        )
+        .where(
+          (job) =>
+              job.mechanicsId.contains(mechanicId) &&
+              job.assignDateTime.month == month &&
+              job.assignDateTime.year == year,
+        )
+        .toList();
+    return jobs;
   }
 }

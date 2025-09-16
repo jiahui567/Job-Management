@@ -1,8 +1,5 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_flow/View/schedule/doneLog.dart';
 import 'package:flutter_flow/View/schedule/jobLogs.dart';
-import 'package:flutter_flow/View/schedule/progressingLog.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../Controller/jobs_controller.dart';
@@ -38,6 +35,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
     'November',
     'December',
   ];
+  final List<String> statusOptions = ['All', 'Pending', 'Progressing', 'Done'];
   final List<int> years = [for (var y = 2023; y <= DateTime.now().year; y++) y];
   final MechanicsController _mechanicsController = MechanicsController();
   final JobsController _jobsController = JobsController();
@@ -108,8 +106,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                         child: GestureDetector(
                           onTap: () {
                             setState(() {
-                              _selectedMechanic =
-                                  mechanic; // set the selected mechanic
+                              _selectedMechanic = mechanic;
                             });
                           },
                           child: _buildMechanicProfile(
@@ -149,7 +146,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                     showModalBottomSheet(
                       context: context,
                       builder: (context) {
-                        return Container(
+                        return SizedBox(
                           height: 200,
                           child: Stack(
                             children: [
@@ -238,15 +235,15 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                 const SizedBox(width: 14),
 
                 // Year Dropdown
-                Container(
-                  width: 100,
+                SizedBox(
+                  width: 75,
                   height: 32,
                   child: GestureDetector(
                     onTap: () {
                       showModalBottomSheet(
                         context: context,
                         builder: (context) {
-                          return Container(
+                          return SizedBox(
                             height: 200,
                             child: Stack(
                               children: [
@@ -255,8 +252,8 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                                   physics: FixedExtentScrollPhysics(),
                                   onSelectedItemChanged: (index) {
                                     setState(() {
-                                      _selectedYear =
-                                          years[index]; // <--- store selection
+                                      // store the selection
+                                      _selectedYear = years[index];
                                     });
                                   },
                                   childDelegate: ListWheelChildBuilderDelegate(
@@ -276,10 +273,10 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                                     },
                                   ),
                                   controller: FixedExtentScrollController(
+                                    // defaults to latest year
                                     initialItem: _selectedYear != null
                                         ? years.indexOf(_selectedYear!)
-                                        : years.length -
-                                              1, // defaults to latest year
+                                        : years.length - 1,
                                   ),
                                 ),
                                 Positioned(
@@ -334,41 +331,53 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
 
                 // Filter Button
                 ElevatedButton(
-                  onPressed: () {
-                    // Determine which date to show in calendar
+                  onPressed: () async {
+                    if (_selectedMechanic == null) return;
+
                     final selectedMonth =
                         _selectedMonth ?? DateTime.now().month - 1;
                     final selectedYear = _selectedYear ?? DateTime.now().year;
-
-                    // Create a DateTime object for the first day of the selected month/year
                     final initialDate = DateTime(
                       selectedYear,
                       selectedMonth + 1,
                       1,
                     );
 
-                    // Show calendar bottom sheet with the chosen month/year
+                    final mechanicJobs = await _jobsController
+                        .getJobsByMechanicOnce(
+                          mechanicId: _selectedMechanic!.id,
+                          month: selectedMonth + 1,
+                          year: selectedYear,
+                        );
+
                     showModalBottomSheet(
                       context: context,
                       isScrollControlled: true,
-                      builder: (context) => Container(
+                      builder: (context) => SizedBox(
                         height: 550,
-                        child: CalendarWidget(currentDate: initialDate),
+                        child: CalendarWidget(
+                          currentDate: initialDate,
+                          jobs: mechanicJobs,
+                          buildTaskItem: _buildTaskItem,
+                          selectedMechanic: _selectedMechanic!,
+                        ),
                       ),
                     );
                   },
+
                   style: ElevatedButton.styleFrom(
                     backgroundColor: colors["ImperialRed"],
                     padding: const EdgeInsets.symmetric(
                       horizontal: 16,
                       vertical: 8,
                     ),
+                    minimumSize: Size(80, 32),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   child: Text(
-                    'Filter',
+                    'View Now / Filter',
                     style: GoogleFonts.notoSans(
                       color: Colors.white,
                       fontSize: 14,
@@ -404,18 +413,13 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: DropdownButton<String>(
-                    value: _selectedStatus,
-                    items: const [
-                      DropdownMenuItem(
-                        value: 'Pending',
-                        child: Text('Pending'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'In Progress',
-                        child: Text('In Progress'),
-                      ),
-                      DropdownMenuItem(value: 'Done', child: Text('Done')),
-                    ],
+                    value: _selectedStatus ?? 'All',
+                    items: statusOptions.map((status) {
+                      return DropdownMenuItem(
+                        value: status,
+                        child: Text(status),
+                      );
+                    }).toList(),
                     onChanged: (value) {
                       setState(() {
                         _selectedStatus = value;
@@ -459,13 +463,72 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                       }
 
                       final jobs = snapshot.data ?? [];
-                      if (jobs.isEmpty)
+                      if (jobs.isEmpty) {
                         return const Center(child: Text('No jobs found'));
+                      }
+
+                      final filteredJobs =
+                          (_selectedStatus == null || _selectedStatus == 'All')
+                          ? jobs
+                          : jobs.where((job) {
+                              // Normalize status from Firebase
+                              String jobStatus = job.jobStatus;
+                              if (jobStatus.toLowerCase() == 'in progress') {
+                                jobStatus = 'Progressing';
+                              }
+                              return jobStatus.toLowerCase() ==
+                                  _selectedStatus!.toLowerCase();
+                            }).toList();
+
+                      if (filteredJobs.isEmpty) {
+                        return const Center(child: Text('No jobs found'));
+                      }
+
+                      final groupedJobs = _groupJobsByDate(filteredJobs);
 
                       return Column(
-                        children: jobs
-                            .map((job) => _buildTaskItem(job))
-                            .toList(),
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: groupedJobs.entries.map((entry) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Date Header
+                              Container(
+                                width: double.infinity,
+                                color: Colors.grey.shade400,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                child: Text(
+                                  entry.key,
+                                  style: GoogleFonts.urbanist(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              // Jobs under that date
+                              ...entry.value.map(
+                                (job) => FutureBuilder<Map<String, dynamic>>(
+                                  future: _serviceController.fetchServiceBundle(
+                                    job.serviceId,
+                                  ),
+                                  builder: (context, snapshot) {
+                                    if (!snapshot.hasData) {
+                                      return SizedBox.shrink();
+                                    }
+                                    final serviceData =
+                                        snapshot.data!['service'] ?? {};
+                                    return _buildTaskItem(job, serviceData);
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                            ],
+                          );
+                        }).toList(),
                       );
                     },
                   ),
@@ -486,128 +549,100 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
     );
   }
 
-  Widget _buildTaskItem(Jobs job) {
-    return FutureBuilder<Map<String, dynamic>>(
-      future: _serviceController.fetchServiceBundle(job.serviceId),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Text('Error: ${snapshot.error}');
-        }
+  // Group jobs by date
+  Map<String, List<Jobs>> _groupJobsByDate(List<Jobs> jobs) {
+    final Map<String, List<Jobs>> grouped = {};
+    for (var job in jobs) {
+      final dateKey = DateFormat(
+        'dd MMMM yyyy, EEEE',
+      ).format(job.assignDateTime);
+      if (!grouped.containsKey(dateKey)) {
+        grouped[dateKey] = [];
+      }
+      grouped[dateKey]!.add(job);
+    }
+    return grouped;
+  }
 
-        final serviceData = snapshot.data?['service'] ?? {};
-        final serviceType = serviceData['serviceType'] ?? 'Unknown Service';
+  String _toTitleCase(String text) {
+    if (text.isEmpty) return text;
+    return text
+        .split(' ')
+        .map((word) => word[0].toUpperCase() + word.substring(1).toLowerCase())
+        .join(' ');
+  }
 
-        final status = job.jobStatus;
+  Widget _buildTaskItem(Jobs job, Map<String, dynamic> serviceData) {
+    final serviceType = _toTitleCase(
+      serviceData['serviceType'] ?? 'Unknown Service',
+    );
+    final timeStr = DateFormat('h:mm a').format(job.assignDateTime);
 
-        Color statusColor = Colors.grey;
-        Color backgroundColor = Colors.grey.shade200;
-        Color borderColor = Colors.grey.shade400;
+    Color statusColor;
+    Color backgroundColor;
+    Color borderColor;
 
-        switch (status) {
-          case 'Pending':
-            statusColor = Colors.red;
-            backgroundColor = Color(0xFFFFF2F2);
-            borderColor = Color(0xFFEA9CA1);
-            break;
-          case 'In Progress':
-            statusColor = Colors.orange;
-            backgroundColor = Color(0xFFFFFCF0);
-            borderColor = Color(0xFFFFD966);
-            break;
-          case 'Done':
-            statusColor = Colors.green;
-            backgroundColor = Color(0xFFF0FFED);
-            borderColor = Color(0xFF93DDB3);
-            break;
-        }
+    switch (job.jobStatus) {
+      case 'Pending':
+        statusColor = Colors.red;
+        backgroundColor = Color(0xFFFFF2F2);
+        borderColor = Color(0xFFEA9CA1);
+        break;
+      case 'Progressing':
+        statusColor = Colors.orange;
+        backgroundColor = Color(0xFFFFFCF0);
+        borderColor = Color(0xFFFFD966);
+        break;
+      case 'Done':
+        statusColor = Colors.green;
+        backgroundColor = Color(0xFFF0FFED);
+        borderColor = Color(0xFF93DDB3);
+        break;
+      default:
+        statusColor = Colors.grey;
+        backgroundColor = Colors.grey.shade200;
+        borderColor = Colors.grey.shade400;
+    }
 
-        return Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            color: backgroundColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor),
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            '$timeStr\n$serviceType',
+            style: GoogleFonts.urbanist(fontSize: 14, color: Colors.black),
           ),
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Display full assigned date and time
-                  Text(
-                    DateFormat(
-                      'EEE, dd MMM yyyy – HH:mm',
-                    ).format(job.assignDateTime),
-                    style: GoogleFonts.urbanist(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      color: colors["CharcoalNavy"],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-
-                  // Display service type
-                  Text(
-                    serviceType,
-                    style: GoogleFonts.urbanist(
-                      fontSize: 14,
-                      color: colors["CharcoalNavy"],
-                    ),
-                  ),
-                ],
-              ),
-              ElevatedButton(
-                onPressed: () {
-                  if (status == 'In Progress') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => WSProgressingLogWidget(job: job),
-                      ),
-                    );
-                  } else if (status == 'Done') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => WSDoneLogWidget(job: job),
-                      ),
-                    );
-                  } else if (status == 'Pending') {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => WSJobLogWidget(job: job),
-                      ),
-                    );
-                  }
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: statusColor,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
+          GestureDetector(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => WSJobLogWidget(job: job),
                 ),
-                child: Text(
-                  status,
-                  style: GoogleFonts.notoSans(
-                    color: Colors.white,
-                    fontSize: 12,
-                  ),
-                ),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: statusColor,
+                borderRadius: BorderRadius.circular(12),
               ),
-            ],
+              child: Text(
+                job.jobStatus,
+                style: GoogleFonts.urbanist(color: Colors.white, fontSize: 12),
+              ),
+            ),
           ),
-        );
-      },
+        ],
+      ),
     );
   }
 }
@@ -615,8 +650,17 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
 // Calendar Widget
 class CalendarWidget extends StatefulWidget {
   final DateTime currentDate;
+  final List<Jobs> jobs;
+  final Widget Function(Jobs, Map<String, dynamic>) buildTaskItem;
+  final Mechanics selectedMechanic;
 
-  const CalendarWidget({super.key, required this.currentDate});
+  const CalendarWidget({
+    super.key,
+    required this.currentDate,
+    required this.jobs,
+    required this.buildTaskItem,
+    required this.selectedMechanic,
+  });
 
   @override
   State<CalendarWidget> createState() => _CalendarWidgetState();
@@ -624,11 +668,43 @@ class CalendarWidget extends StatefulWidget {
 
 class _CalendarWidgetState extends State<CalendarWidget> {
   late DateTime _currentDate;
+  late Map<String, String> _dateStatusMap;
 
   @override
   void initState() {
     super.initState();
     _currentDate = widget.currentDate;
+
+    _dateStatusMap = {};
+
+    for (var job in widget.jobs) {
+      final dateKey = DateFormat('yyyy-MM-dd').format(job.assignDateTime);
+      // fallback
+      final status = job.jobStatus;
+
+      if (_dateStatusMap.containsKey(dateKey)) {
+        // Keep higher priority (Pending > Progressing > Done)
+        final existing = _dateStatusMap[dateKey];
+        if (_priority(status) < _priority(existing!)) {
+          _dateStatusMap[dateKey] = status;
+        }
+      } else {
+        _dateStatusMap[dateKey] = status;
+      }
+    }
+  }
+
+  int _priority(String status) {
+    switch (status.toLowerCase()) {
+      case 'Pending':
+        return 1;
+      case 'Progressing':
+        return 2;
+      case 'Done':
+        return 3;
+      default:
+        return 4;
+    }
   }
 
   @override
@@ -656,7 +732,7 @@ class _CalendarWidgetState extends State<CalendarWidget> {
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               Text(
-                'Mike\'s Working Log',
+                "${widget.selectedMechanic.mechanicName}'s Calendar",
                 style: GoogleFonts.urbanist(
                   fontWeight: FontWeight.w600,
                   color: Colors.black,
@@ -764,51 +840,119 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   }
 
   Widget _buildDayItem(int index) {
-    // Calculate the day based on the index
     final firstDayOfMonth = DateTime(_currentDate.year, _currentDate.month, 1);
     final firstWeekday = firstDayOfMonth.weekday;
     final dayOffset = index - firstWeekday + 1;
     final day = DateTime(_currentDate.year, _currentDate.month, dayOffset);
 
-    // Check if this day is in the current month
     final isCurrentMonth = day.month == _currentDate.month;
+    final dateKey = DateFormat('yyyy-MM-dd').format(day);
 
-    // Special styling for specific days (28th and 29th)
-    Color backgroundColor = Colors.transparent;
-    Color textColor = isCurrentMonth
-        ? const Color(0xFF233D4A)
-        : const Color(0xFFA7B1B5);
-    BoxDecoration decoration = BoxDecoration(
-      color: backgroundColor,
-      borderRadius: BorderRadius.circular(16),
-    );
+    Color? circleColor;
 
-    // if (isCurrentMonth) {
-    //   if (day.day == 28) {
-    //     decoration = BoxDecoration(
-    //       color: colors["VibrantOrange"],
-    //       shape: BoxShape.circle,
-    //     );
-    //     textColor = Colors.white;
-    //   } else if (day.day == 29) {
-    //     decoration = BoxDecoration(
-    //       color: colors["VibrantRed"],
-    //       shape: BoxShape.circle,
-    //     );
-    //     textColor = Colors.white;
-    //   }
-    // }
+    if (_dateStatusMap.containsKey(dateKey)) {
+      switch (_dateStatusMap[dateKey]?.toLowerCase()) {
+        case 'pending':
+          circleColor = colors["VibrantRed"];
+          break;
+        case 'progressing':
+        case 'in progress':
+          circleColor = colors["VibrantOrange"];
+          break;
+        case 'done':
+          circleColor = colors["VibrantGreen"];
+          break;
+      }
+    }
 
-    return Container(
-      decoration: decoration,
-      child: Align(
-        alignment: Alignment.center,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
+    return GestureDetector(
+      onTap: () {
+        // Only respond if the date is in current month
+        if (!isCurrentMonth) return;
+
+        // Filter jobs for this day
+        final jobsOnThisDay = widget.jobs
+            .where(
+              (job) =>
+                  DateFormat('yyyy-MM-dd').format(job.assignDateTime) ==
+                  dateKey,
+            )
+            .toList();
+
+        if (jobsOnThisDay.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text("No jobs on this day"),
+              behavior: SnackBarBehavior.floating,
+              margin: EdgeInsets.only(
+                bottom:
+                    MediaQuery.of(context).size.height * 0.6, // raise snackbar
+              ),
+              duration: Duration(seconds: 2),
+            ),
+          );
+          return;
+        }
+
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          builder: (context) {
+            return Container(
+              height: 550,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  Text(
+                    DateFormat('dd MMMM yyyy, EEEE').format(day),
+                    style: GoogleFonts.urbanist(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 18,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: jobsOnThisDay.length,
+                      itemBuilder: (context, index) {
+                        final job = jobsOnThisDay[index];
+                        return FutureBuilder<Map<String, dynamic>>(
+                          future: VehicleServiceController().fetchServiceBundle(
+                            job.serviceId,
+                          ),
+                          builder: (context, snapshot) {
+                            final serviceData = Map<String, dynamic>.from(
+                              snapshot.data?['service'] ?? {},
+                            );
+                            return widget.buildTaskItem(job, serviceData);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: circleColor ?? Colors.transparent,
+          shape: BoxShape.circle,
+        ),
+        child: Align(
+          alignment: Alignment.center,
           child: Text(
             '${day.day}',
             textAlign: TextAlign.center,
-            style: GoogleFonts.urbanist(color: textColor, fontSize: 14),
+            style: GoogleFonts.urbanist(
+              color: circleColor != null
+                  ? Colors.white
+                  : (isCurrentMonth ? Colors.black : Colors.grey),
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
       ),

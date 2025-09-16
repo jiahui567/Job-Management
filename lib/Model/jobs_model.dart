@@ -50,7 +50,10 @@ class Jobs {
 
     Map<String, Map<String, bool>>? stageCheckedMap;
     if (data['stageChecked'] != null) {
-      stageCheckedMap = (data['stageChecked'] as Map<String, dynamic>).map((stageName, stageData) {
+      stageCheckedMap = (data['stageChecked'] as Map<String, dynamic>).map((
+        stageName,
+        stageData,
+      ) {
         final map = (stageData as Map<String, dynamic>).map((key, value) {
           // Convert string "True"/"False" to bool
           if (value is String) {
@@ -64,7 +67,6 @@ class Jobs {
         return MapEntry(stageName, map);
       });
     }
-
 
     return Jobs(
       id: documentId,
@@ -90,6 +92,7 @@ class Jobs {
     );
   }
 
+  // passing null values
   Jobs copyWith({
     String? title,
     String? imageUrl,

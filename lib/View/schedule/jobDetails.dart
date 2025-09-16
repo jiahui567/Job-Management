@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../Model/jobs_model.dart';
 import 'colouring.dart';
-import 'package:intl/intl.dart'; // <-- add this
+import 'package:intl/intl.dart';
 
 class WSJobDetailsWidget extends StatefulWidget {
   final Jobs job;
@@ -17,7 +17,7 @@ class WSJobDetailsWidget extends StatefulWidget {
 class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
   final TextEditingController _vehicleModelController = TextEditingController();
   final TextEditingController _carPlateController = TextEditingController();
-  final TextEditingController _reportedController = TextEditingController(); // single field
+  final TextEditingController _reportedController = TextEditingController();
   final TextEditingController _vehicleIssueController = TextEditingController();
   final TextEditingController _commentsController = TextEditingController();
 
@@ -31,8 +31,9 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
 
     // Initially set from widget.job.reportedDateTime
     String initialReported = widget.job.reportedDateTime != null
-        ? DateFormat('EEEE, dd MMMM yyyy, hh:mm a')
-        .format(widget.job.reportedDateTime!)
+        ? DateFormat(
+            'EEEE, dd MMMM yyyy, hh:mm a',
+          ).format(widget.job.reportedDateTime!)
         : 'N/A';
     _reportedController.text = initialReported;
 
@@ -41,29 +42,29 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         .doc(widget.job.serviceId)
         .get()
         .then((doc) {
-      if (doc.exists) {
-        final data = doc.data()!;
-        final createdAt = (data['created_at'] as Timestamp?)?.toDate();
-        final remarks = data['remarks']?.toString().trim() ?? 'N/A';
+          if (doc.exists) {
+            final data = doc.data()!;
+            final createdAt = (data['created_at'] as Timestamp?)?.toDate();
+            final remarks = data['remarks']?.toString().trim() ?? 'N/A';
 
-        setState(() {
-          // Only overwrite if createdAt exists; otherwise keep initialReported
-          if (createdAt != null) {
-            _reportedController.text =
-                DateFormat('EEEE, dd MMMM yyyy, hh:mm a').format(createdAt);
+            setState(() {
+              // Only overwrite if createdAt exists, otherwise keep initialReported
+              if (createdAt != null) {
+                _reportedController.text = DateFormat(
+                  'EEEE, dd MMMM yyyy, hh:mm a',
+                ).format(createdAt);
+              }
+
+              _commentsController.text = remarks.isEmpty ? 'N/A' : remarks;
+            });
+          } else {
+            setState(() {
+              // Keep the initialReported, don't overwrite with 'N/A'
+              _commentsController.text = 'N/A';
+            });
           }
-
-          _commentsController.text = remarks.isEmpty ? 'N/A' : remarks;
         });
-      } else {
-        setState(() {
-          // Keep the initialReported, don't overwrite with 'N/A'
-          _commentsController.text = 'N/A';
-        });
-      }
-    });
   }
-
 
   @override
   void dispose() {
@@ -83,15 +84,21 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         backgroundColor: colors["RichDimmBlue"],
         automaticallyImplyLeading: false,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: colors["FloralWhite"], size: 24),
+          icon: Icon(
+            Icons.arrow_back_rounded,
+            color: colors["FloralWhite"],
+            size: 24,
+          ),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text('Job\'s Details',
-            style: GoogleFonts.urbanist(
-              color: colors["FloralWhite"],
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            )),
+        title: Text(
+          'Job\'s Details',
+          style: GoogleFonts.urbanist(
+            color: colors["FloralWhite"],
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         elevation: 0,
       ),
       body: SafeArea(
@@ -104,11 +111,14 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                 children: [
                   _buildSection(
                     children: [
-                      Text('Registered Vehicle Model',
-                          style: GoogleFonts.urbanist(
-                              color: colors["CharcoalNavy"],
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Registered Vehicle Model',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _vehicleModelController,
@@ -116,11 +126,14 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                         decoration: _inputDecoration('N/A'),
                       ),
                       SizedBox(height: 8),
-                      Text('Car Plate',
-                          style: GoogleFonts.urbanist(
-                              color: colors["CharcoalNavy"],
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Car Plate',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _carPlateController,
@@ -132,11 +145,14 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                   SizedBox(height: 24),
                   _buildSection(
                     children: [
-                      Text('Reported Date and Time',
-                          style: GoogleFonts.urbanist(
-                              color: colors["CharcoalNavy"],
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Reported Date and Time',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _reportedController,
@@ -148,11 +164,14 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                   SizedBox(height: 24),
                   _buildSection(
                     children: [
-                      Text('Vehicle Issue',
-                          style: GoogleFonts.urbanist(
-                              color: colors["CharcoalNavy"],
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Vehicle Issue',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _vehicleIssueController,
@@ -164,11 +183,14 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                   SizedBox(height: 24),
                   _buildSection(
                     children: [
-                      Text('Comments',
-                          style: GoogleFonts.urbanist(
-                              color: colors["CharcoalNavy"],
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600)),
+                      Text(
+                        'Comments',
+                        style: GoogleFonts.urbanist(
+                          color: colors["CharcoalNavy"],
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                       SizedBox(height: 8),
                       TextFormField(
                         controller: _commentsController,
@@ -193,11 +215,18 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         color: colors["FloralWhite"],
         borderRadius: BorderRadius.circular(15),
         boxShadow: [
-          BoxShadow(blurRadius: 4, color: Color(0x33000000), offset: Offset(0, 2)),
+          BoxShadow(
+            blurRadius: 4,
+            color: Color(0x33000000),
+            offset: Offset(0, 2),
+          ),
         ],
       ),
       padding: EdgeInsets.all(16),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
     );
   }
 
