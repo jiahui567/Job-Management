@@ -358,16 +358,31 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     final bytes = Uint8List.fromList(utf8.encode(buffer.toString()));
 
     try {
-      await FileSaver.instance.saveFile(
+      final savedPath = await FileSaver.instance.saveFile(
         name: filename,
         bytes: bytes,
         mimeType: MimeType.csv,
+        ext: 'csv',
+      );
+
+      debugPrint(
+        'Inventory report exported to '
+        '${savedPath == null || savedPath.isEmpty ? '(path unavailable)' : savedPath}.',
       );
 
       if (!mounted) return;
 
+      final messageLines = [
+        if (savedPath != null && savedPath.isNotEmpty)
+          'Report exported to $savedPath'
+        else
+          'Report exported as $filename',
+        'Android: /storage/emulated/0/Download/',
+        'iOS: Downloads folder in the Files app.',
+      ];
+
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Report exported as $filename')),
+        SnackBar(content: Text(messageLines.join('\n'))),
       );
     } catch (e) {
       if (!mounted) return;
