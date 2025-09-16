@@ -30,8 +30,8 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
   String _search = '';
   String? _selectedBrand;
   String? _selectedFuelType;
-  RangeValues _yearRange = const RangeValues(2000, 2024);
-  RangeValues _mileageRange = const RangeValues(0, 200000);
+  static const RangeValues kDefaultYearRange = RangeValues(2000, 2025);
+  static const RangeValues kDefaultMileageRange = RangeValues(0, 200000);
   @override
   void initState() {
     super.initState();
@@ -43,7 +43,25 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
     _searchController.dispose();
     super.dispose();
   }
+  RangeValues _yearRange = kDefaultYearRange;
+  RangeValues _mileageRange = kDefaultMileageRange;
+  bool get _hasAnyFilter =>
+      (_selectedBrand?.isNotEmpty ?? false) ||
+          (_selectedFuelType?.isNotEmpty ?? false) ||
+          _yearRange != kDefaultYearRange ||
+          _mileageRange != kDefaultMileageRange ||
+          _search.isNotEmpty;
 
+  void _clearAllFilters() {
+    setState(() {
+      _selectedBrand = null;
+      _selectedFuelType = null;
+      _yearRange = kDefaultYearRange;
+      _mileageRange = kDefaultMileageRange;
+      _searchController.clear();
+      _search = '';
+    });
+  }
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -71,17 +89,25 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
           actions: [
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-              child: IconButton(
-                iconSize: 48,
-                icon: Icon(Icons.add_rounded, color: Colors.white, size: 24),
-                onPressed: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const VMAddVehicleWidget(),
-                    ),
-                  );
-                },
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Color(0xFF2ca212),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  iconSize: 48,
+                  icon: Icon(Icons.add_rounded, color: Colors.white, size: 24),
+                  onPressed: () async {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const VMAddVehicleWidget(),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -291,8 +317,8 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                     setState(() {
                                                       _selectedBrand = null;
                                                       _selectedFuelType = null;
-                                                      _yearRange = const RangeValues(1990, 2024);
-                                                      _mileageRange = const RangeValues(0, 200000);
+                                                      _yearRange = kDefaultYearRange;
+                                                      _mileageRange = kDefaultMileageRange;
                                                     });
                                                     Navigator.pop(context);
                                                   },
@@ -323,6 +349,59 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                   ),
                 ),
                 SizedBox(height: 12),
+                if (_hasAnyFilter)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if ((_selectedBrand?.isNotEmpty ?? false))
+                                InputChip(
+                                  label: Text('Brand: ${_selectedBrand!}'),
+                                  onDeleted: () => setState(() => _selectedBrand = null),
+                                ),
+                              if ((_selectedFuelType?.isNotEmpty ?? false))
+                                InputChip(
+                                  label: Text('Fuel: ${_selectedFuelType!}'),
+                                  onDeleted: () => setState(() => _selectedFuelType = null),
+                                ),
+                              if (_yearRange != kDefaultYearRange)
+                                InputChip(
+                                  label: Text('Year: ${_yearRange.start.round()}–${_yearRange.end.round()}'),
+                                  onDeleted: () => setState(() => _yearRange = kDefaultYearRange),
+                                ),
+                              if (_mileageRange != kDefaultMileageRange)
+                                InputChip(
+                                  label: Text('Mileage: ${_mileageRange.start.round()}–${_mileageRange.end.round()} km'),
+                                  onDeleted: () => setState(() => _mileageRange = kDefaultMileageRange),
+                                ),
+                              if (_search.isNotEmpty)
+                                InputChip(
+                                  label: Text('Search: $_search'),
+                                  onDeleted: () {
+                                    setState(() {
+                                      _searchController.clear();
+                                      _search = '';
+                                    });
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _clearAllFilters,
+                          child: const Text('Clear all'),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                SizedBox(height:12),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -424,7 +503,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                     final base64Image = vehicle['photoBase64'];
                                     final plateNumber = vehicle['plateNumber'] ?? 'N/A';
                                     final model = vehicle['model'] ?? 'N/A';
-
+                                    final brand = vehicle['brand'] ?? 'N/A';
                                     Uint8List? bytes;
                                     if (base64Image != null && base64Image.isNotEmpty) {
                                       try {
@@ -457,7 +536,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                         title: Text(
                                           plateNumber,
                                           style: GoogleFonts.notoSans(
-                                            fontSize: 18,
+                                            fontSize: 20,
                                             fontWeight: FontWeight.w800,
                                             color: Colors.black,
                                           ),
@@ -471,7 +550,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                                     size: 16, color: Color(0xFF57636C)),
                                                 const SizedBox(width: 6),
                                                 Text(
-                                                  model,
+                                                  "$brand $model",
                                                   style: GoogleFonts.notoSans(
                                                     fontSize: 14,
                                                     fontWeight: FontWeight.w600,
