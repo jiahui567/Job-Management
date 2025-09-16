@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Jobs {
+  late final Map<String, Map<String, bool>>? stageChecked;
+
   final String id;
   final DateTime assignDateTime;
   final String jobStatus;
@@ -30,6 +32,7 @@ class Jobs {
     this.jobDescription,
     this.vehicleModel,
     this.reportedDateTime,
+    this.stageChecked,
   });
 
   factory Jobs.fromFirestore(
@@ -44,6 +47,24 @@ class Jobs {
     if (data['service'] != null && data['service']['created_at'] != null) {
       reportedDateTime = (data['service']['created_at'] as Timestamp).toDate();
     }
+
+    Map<String, Map<String, bool>>? stageCheckedMap;
+    if (data['stageChecked'] != null) {
+      stageCheckedMap = (data['stageChecked'] as Map<String, dynamic>).map((stageName, stageData) {
+        final map = (stageData as Map<String, dynamic>).map((key, value) {
+          // Convert string "True"/"False" to bool
+          if (value is String) {
+            return MapEntry(key, value.toLowerCase() == 'true');
+          } else if (value is bool) {
+            return MapEntry(key, value);
+          } else {
+            return MapEntry(key, false);
+          }
+        });
+        return MapEntry(stageName, map);
+      });
+    }
+
 
     return Jobs(
       id: documentId,
@@ -65,6 +86,7 @@ class Jobs {
       title: title ?? '-',
       imageUrl: imageUrl,
       reassignNotes: data['reassignNotes'],
+      stageChecked: stageCheckedMap,
     );
   }
 
@@ -82,6 +104,7 @@ class Jobs {
     String? serviceId,
     List<String>? mechanicsId,
     String? reassignNotes,
+    Map<String, Map<String, bool>>? stageChecked,
   }) {
     return Jobs(
       id: id ?? this.id,
@@ -97,6 +120,7 @@ class Jobs {
       title: title ?? this.title,
       imageUrl: imageUrl ?? this.imageUrl,
       reassignNotes: reassignNotes ?? this.reassignNotes,
+      stageChecked: stageChecked ?? this.stageChecked,
     );
   }
 }

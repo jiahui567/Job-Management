@@ -17,10 +17,7 @@ class WSJobLogWidget extends StatefulWidget {
 }
 
 class _WSJobLogWidgetState extends State<WSJobLogWidget> {
-  final TextEditingController _dateController = TextEditingController();
-  final TextEditingController _timeController = TextEditingController();
   final TextEditingController _notesController = TextEditingController();
-  String? _selectedMechanic;
   int _mechanicCount = 1;
   List<String?> _selectedMechanics = [null];
   List<String> _mechanicNames = [];
@@ -32,6 +29,87 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
+    _initializeTimelineStages();
+  }
+
+  void _initializeTimelineStages() {
+    final stageTitles = [
+      'Overview Checking',
+      'Deep Inspection',
+      'Repairing and Fixing',
+      'Final Review and Checking'
+    ];
+
+    timelineStages = stageTitles.map((title) {
+      final done = widget.job.stageChecked?[title]?['Done'] ?? false;
+      final progressing = widget.job.stageChecked?[title]?['Progressing'] ?? false;
+
+      String status;
+      if (done) {
+        status = 'Done';
+      } else if (progressing) {
+        status = 'Progressing';
+      } else {
+        status = 'Pending';
+      }
+
+      // Use assignDateTime or keep previous timestamp if needed
+      final timestamp = widget.job.assignDateTime;
+
+      return {
+        'title': title,
+        'icon': _getStageIcon(title),
+        'status': status,
+        'timestamp': timestamp,
+      };
+    }).toList();
+  }
+
+  IconData _getStageIcon(String title) {
+    switch (title) {
+      case 'Overview Checking':
+        return Icons.checklist_rounded;
+      case 'Deep Inspection':
+        return Icons.insights;
+      case 'Repairing and Fixing':
+        return Icons.build;
+      case 'Final Review and Checking':
+        return Icons.access_time_filled_outlined;
+      default:
+        return Icons.task_alt;
+    }
+  }
+
+  Future<void> _updateStageChecked(String stageTitle, String key, bool value) async {
+    final docRef = FirebaseFirestore.instance.collection('jobs').doc(widget.job.id);
+
+    // Use dot notation to update nested map keys
+    await docRef.update({
+      'stageChecked.$stageTitle.$key': value,
+    });
+
+    // Also update local state
+    setState(() {
+      widget.job.stageChecked?[stageTitle]?[key] = value;
+    });
+  }
+
+  String getTimelineLabel(int index, Map<String, dynamic> stage) {
+    DateTime? ts = stage['timestamp'];
+
+    if (stage['status'] == 'Pending') {
+      // If no timestamp, check previous stage
+      if (ts == null && index > 0) {
+        ts = timelineStages[index - 1]['timestamp'];
+      }
+
+      return ts != null
+          ? 'Pending from ${DateFormat('dd MMM yyyy, hh:mm a').format(ts)}'
+          : 'Pending';
+    } else {
+      // For Progressing / Done
+      return ts != null ? DateFormat('dd MMM yyyy, hh:mm a').format(ts) : '';
+    }
   }
 
   Future<void> _fetchMechanicNames() async {
@@ -72,29 +150,25 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       'title': 'Overview Checking',
       'icon': Icons.checklist_rounded,
       'status': 'Pending',
-      'timestamp': null,
-      'isDone': false,
+      'timestamp': Timestamp
     },
     {
       'title': 'Deep Inspection',
       'icon': Icons.insights,
       'status': 'Pending',
-      'timestamp': null,
-      'isDone': false,
+      'timestamp': Timestamp
     },
     {
       'title': 'Repairing and Fixing',
       'icon': Icons.build,
       'status': 'Pending',
-      'timestamp': null,
-      'isDone': false,
+      'timestamp': Timestamp
     },
     {
-      'title': 'Completion',
+      'title': 'Final Review and Checking',
       'icon': Icons.access_time_filled_outlined,
       'status': 'Pending',
-      'timestamp': null,
-      'isDone': false,
+      'timestamp': Timestamp
     },
   ];
 
@@ -298,13 +372,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                         ),
                       ),
                       Text(
-                        stage['status'] == 'Pending'
-                            ? 'Pending'
-                            : stage['timestamp'] != null
-                            ? DateFormat(
-                                'dd MMM yyyy, hh:mm a',
-                              ).format(stage['timestamp'])
-                            : '',
+                        getTimelineLabel(index, stage),
                         style: GoogleFonts.urbanist(
                           color: getStatusColor(),
                           fontSize: 12,
@@ -334,14 +402,27 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                       setState(() {
                         if (value!) {
                           stage['status'] = 'Progressing';
-                          stage['timestamp'] = DateTime.now();
+                          stage['timestamp'] =
+                              DateTime.now(); // set timestamp when progressing
+                          _updateStageChecked(stage['title'], 'Progressing', true);
+                          _updateStageChecked(stage['title'], 'Done', false);
                         } else {
                           stage['status'] = 'Pending';
-                          stage['timestamp'] = null;
+                          // Don't set timestamp to null, preserve previous timestamp or assignDateTime
+                          if (index == 0) {
+                            stage['timestamp'] = widget.job.assignDateTime;
+                          } else {
+                            stage['timestamp'] =
+                                timelineStages[index - 1]['timestamp'] ??
+                                widget.job.assignDateTime;
+                          }
+                          _updateStageChecked(stage['title'], 'Progressing', false);
                         }
+                        _updateOverallJobStatus();
                       });
                     }
-                  : null, // disabled if Done or previous task not done
+                  : null,
+              // disabled if Done or previous task not done
             ),
           ),
           // Done checkbox
@@ -356,19 +437,55 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                         if (value!) {
                           stage['status'] = 'Done';
                           stage['timestamp'] = DateTime.now();
+                          _updateStageChecked(stage['title'], 'Done', true);
+                          _updateStageChecked(stage['title'], 'Progressing', false);
+                          // Activate next stage if exists
+                          if (index + 1 < timelineStages.length) {
+                            timelineStages[index + 1]['status'] = 'Pending';
+                            timelineStages[index + 1]['timestamp'] =
+                                stage['timestamp']; // keep timeline continuity
+                          }
+                          _updateOverallJobStatus();
+
                         } else {
                           stage['status'] = 'Progressing';
-                          stage['timestamp'] = null;
+                          // Preserve timestamp instead of null
+                          stage['timestamp'] =
+                              stage['timestamp'] ?? DateTime.now();
+                          _updateStageChecked(stage['title'], 'Done', false);
+                          _updateStageChecked(stage['title'], 'Progressing', true);
                         }
+                        _updateOverallJobStatus();
+
                       });
                     }
-                  : null, // disabled unless Progressing
+                  : null,
+
+              // disabled unless Progressing
             ),
           ),
         ],
       ),
     );
+
   }
+
+  void _updateOverallJobStatus() {
+    String newStatus;
+    if (timelineStages.every((s) => s['status'] == 'Done')) {
+      newStatus = 'Done';
+    } else if (timelineStages.any((s) => s['status'] == 'Done' || s['status'] == 'Progressing')) {
+      newStatus = 'Progressing';
+    } else {
+      newStatus = 'Pending';
+    }
+
+    FirebaseFirestore.instance
+        .collection('jobs')
+        .doc(widget.job.id)
+        .update({'jobStatus': newStatus});
+  }
+
 
   Widget _buildJobDetailsCard() {
     final jobStatus = getJobStatus();
@@ -577,21 +694,20 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             _loadingNotes
                 ? Center(child: CircularProgressIndicator())
                 : Text(
-              _existingReassignNotes.isNotEmpty
-                  ? _existingReassignNotes
-                  : 'No notes available',
-              style: GoogleFonts.urbanist(
-                fontSize: 14,
-                fontWeight: FontWeight.w400,
-                color: colors["CharcoalNavy"],
-              ),
-            ),
+                    _existingReassignNotes.isNotEmpty
+                        ? _existingReassignNotes
+                        : 'No notes available',
+                    style: GoogleFonts.urbanist(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w400,
+                      color: colors["CharcoalNavy"],
+                    ),
+                  ),
           ],
         ),
       ),
     );
   }
-
 
   Widget _buildReassignCard() {
     // Ensure _selectedMechanics length matches _mechanicCount

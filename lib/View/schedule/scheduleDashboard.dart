@@ -5,10 +5,8 @@ import '../../Controller/jobs_controller.dart';
 import '../../Model/jobs_model.dart';
 import 'assignJob.dart';
 import 'colouring.dart';
-import 'doneLog.dart';
 import 'jobDetails.dart';
 import 'jobLogs.dart';
-import 'progressingLog.dart';
 import 'scheduleWorkload.dart';
 
 class ScheduleDashboard extends StatefulWidget {
@@ -633,28 +631,12 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                         SizedBox(width: 10),
                         ElevatedButton(
                           onPressed: () {
-                            if (job.jobStatus == 'Pending') {
+                            if (job.jobStatus == 'Pending' || job.jobStatus == 'Progressing' || job.jobStatus == 'Done') {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) =>
                                       WSJobLogWidget(job: job),
-                                ),
-                              );
-                            } else if (job.jobStatus == 'Progressing') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      WSProgressingLogWidget(job: job),
-                                ),
-                              );
-                            } else if (job.jobStatus == 'Done') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      WSDoneLogWidget(job: job),
                                 ),
                               );
                             }

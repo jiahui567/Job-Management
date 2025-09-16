@@ -335,7 +335,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       ),
                     ),
                     child: Text(
-                      'Assign & Notify',
+                      'Assign',
                       style: GoogleFonts.notoSans(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
