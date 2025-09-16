@@ -50,6 +50,7 @@ dependencies:
   firebase_auth: ^6.0.2
   firebase_ui_auth: ^3.0.0
   shared_preferences: ^2.5.3
+  file_saver: ^0.2.12
 
 dependency_overrides:
   vector_math: 2.2.0
