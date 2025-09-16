@@ -18,9 +18,20 @@ class IVTotalSparePartWidget extends StatefulWidget {
   State<IVTotalSparePartWidget> createState() => _IVTotalSparePartWidgetState();
 }
 
+enum SortMode { none, asc, desc }
+
 class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final sparePartController = SparePartController();
+
+  final TextEditingController _searchCtrl = TextEditingController();
+  SortMode _sort = SortMode.none;
+  String? _selectedCategory;
+
+  late Future<void> _loadFuture;
+  List<Map<String, dynamic>> _allParts = [];
+  List<Map<String, dynamic>> _visibleParts = [];
+
   Future<List<Map<String, dynamic>>> _fetch(SparePartController controller) {
     switch (widget.filter) {
       case 'lowStock':
@@ -34,6 +45,155 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   @override
   void initState() {
     super.initState();
+    _loadFuture = _fetch(sparePartController).then((data) {
+      _allParts = data;
+      _applyAll();
+    });
+  }
+
+  void _applyAll() {
+    List<Map<String, dynamic>> res = List<Map<String, dynamic>>.from(_allParts);
+
+    // Filter by category (exact match)
+    if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
+      res = res.where((p) {
+        final cat = (p['category'] ?? '').toString();
+        return cat == _selectedCategory;
+      }).toList();
+    }
+
+    // Search (name + partId)
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      res = res.where((p) {
+        final name = (p['partName'] ?? '').toString().toLowerCase();
+        final id   = (p['partId'] ?? '').toString().toLowerCase();
+        return name.contains(q) || id.contains(q);
+      }).toList();
+    }
+
+    // Sort by partName (fallback to empty string)
+    int cmp(Map a, Map b) {
+      final A = ((a['partName'] ?? '') as String).toLowerCase();
+      final B = ((b['partName'] ?? '') as String).toLowerCase();
+      return A.compareTo(B);
+    }
+    if (_sort == SortMode.asc) {
+      res.sort(cmp);
+    } else if (_sort == SortMode.desc) {
+      res.sort(cmp);
+      res = res.reversed.toList();
+    }
+
+    setState(() => _visibleParts = res);
+  }
+
+  void _onSearchPressed() => _applyAll();
+
+  void _onClearFilters() {
+    _selectedCategory = null;
+    _searchCtrl.clear();
+    _sort = SortMode.none;
+    _applyAll();
+  }
+
+  void _toggleSort() {
+    setState(() {
+      if (_sort == SortMode.none) {
+        _sort = SortMode.asc;
+      } else if (_sort == SortMode.asc) {
+        _sort = SortMode.desc;
+      } else {
+        _sort = SortMode.none;
+      }
+    });
+    _applyAll();
+  }
+
+  Future<void> _openFilterSheet() async {
+    // Build category list from data
+    final cats = _allParts
+        .map((p) => (p['category'] ?? '').toString())
+        .where((s) => s.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Filter by Category',
+                    style: GoogleFonts.urbanist(
+                        fontSize: 16, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                if (cats.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Text('No categories found.'),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: cats.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final c = cats[i];
+                        final active = c == _selectedCategory;
+                        return ListTile(
+                          title: Text(c),
+                          trailing: active
+                              ? const Icon(Icons.check, color: Colors.green)
+                              : null,
+                          onTap: () => Navigator.pop(context, c),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(context, '__CLEAR__'),
+                        child: const Text('Clear'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(
+                            context, _selectedCategory ?? '__KEEP__'),
+                        child: const Text('Apply'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted) return;
+
+    if (selected == '__CLEAR__') {
+      setState(() => _selectedCategory = null);
+    } else if (selected != null && selected != '__KEEP__') {
+      setState(() => _selectedCategory = selected);
+    }
+    _applyAll();
   }
 
   @override
@@ -111,106 +271,80 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
             Container(
               width: double.infinity,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(0)),
-              alignment: AlignmentDirectional(-1, 0),
+              alignment: const AlignmentDirectional(-1, 0),
               child: Padding(
-                padding: EdgeInsets.all(10),
+                padding: const EdgeInsets.all(10),
                 child: Row(
                   mainAxisSize: MainAxisSize.max,
                   mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                   children: [
+                    // Search field
                     Expanded(
                       child: TextFormField(
-                        // controller: _model.textController,
-                        obscureText: false,
+                        controller: _searchCtrl,
+                        onFieldSubmitted: (_) => _onSearchPressed(),
                         decoration: InputDecoration(
-                          hintText: 'Search ',
+                          hintText: 'Search by name or Part ID',
                           enabledBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
+                            borderSide: const BorderSide(
                               color: Color(0xFF021036),
                               width: 1.5,
                             ),
                             borderRadius: BorderRadius.circular(30),
                           ),
                           focusedBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: Color(0x00000000),
-                              width: 1,
-                            ),
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          errorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: Color(0x00000000),
-                              width: 1,
-                            ),
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          focusedErrorBorder: OutlineInputBorder(
-                            borderSide: BorderSide(
-                              color: Color(0x00000000),
-                              width: 1,
-                            ),
+                            borderSide: const BorderSide(color: Color(0xFF021036), width: 2),
                             borderRadius: BorderRadius.circular(30),
                           ),
                           filled: true,
-                          fillColor: Color(0xFFF1F4F8),
-                          prefixIcon: Icon(
-                            Icons.search_rounded,
-                            color: Color(0xFF384E58),
-                            size: 20,
-                          ),
+                          fillColor: const Color(0xFFF1F4F8),
+                          prefixIcon: const Icon(Icons.search_rounded,
+                              color: Color(0xFF384E58), size: 20),
                         ),
                         style: GoogleFonts.notoSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
-                          fontStyle: FontStyle.normal,
-                          letterSpacing: 0.0,
                           color: const Color(0xFF021036),
                         ),
-                        maxLines: null,
+                        maxLines: 1,
                       ),
                     ),
-                    SizedBox(width: 12),
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF021036),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.black, width: 1.5),
-                      ),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: FaIcon(
-                          FontAwesomeIcons.sortUp,
-                          color: Color(0xFFFAF6F4),
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          print('IconButton pressed ...');
-                        },
-                      ),
+                    const SizedBox(width: 12),
+
+                    // Search button (same size as others)
+                    _SquareIconButton(
+                      onPressed: _onSearchPressed,
+                      bgColor: const Color(0xFF021036),
+                      borderColor: Colors.white,
+                      icon: Icons.search_rounded,
                     ),
-                    SizedBox(width: 12),
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF021036),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                      child: IconButton(
-                        padding: EdgeInsets.zero,
-                        icon: const Icon(
-                          Icons.tune_rounded,
-                          color: Color(0xFFFAF6F4),
-                          size: 20,
-                        ),
-                        onPressed: () {
-                          print('IconButton pressed ...');
-                        },
-                      ),
+                    const SizedBox(width: 12),
+
+                    // Sort button (cycles: none -> asc -> desc)
+                    _SquareIconButton(
+                      onPressed: _toggleSort,
+                      bgColor: const Color(0xFF021036),
+                      borderColor: Colors.black,
+                      // Neutral shows swap_vert, asc shows A→Z, desc shows Z→A
+                      icon: _sort == SortMode.none
+                          ? Icons.swap_vert
+                          : _sort == SortMode.asc
+                          ? Icons.arrow_upward // or Icons.sort_by_alpha on Material 3
+                          : Icons.arrow_downward,
+                      tooltip: _sort == SortMode.none
+                          ? 'Default order'
+                          : _sort == SortMode.asc
+                          ? 'Ascending (A→Z)'
+                          : 'Descending (Z→A)',
+                    ),
+                    const SizedBox(width: 12),
+
+                    // Filter button
+                    _SquareIconButton(
+                      onPressed: _openFilterSheet,
+                      bgColor: const Color(0xFF021036),
+                      borderColor: Colors.white,
+                      icon: Icons.tune_rounded,
                     ),
                   ],
                 ),
@@ -219,32 +353,31 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: FutureBuilder<List<Map<String, dynamic>>>(
-                  future: _fetch(sparePartController),
+                child: FutureBuilder<void>(
+                  future: _loadFuture,
                   builder: (context, snapshot) {
-                    if (!snapshot.hasData) {
+                    if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
                     }
-                    final parts = snapshot.data!;
 
-                    if (parts.isEmpty) {
+                    // Empty state
+                    if (_visibleParts.isEmpty) {
                       return const SizedBox(
                         height: 280,
                         child: Center(child: Text('No spare parts found.')),
                       );
                     }
+
+                    // List
                     return ListView.separated(
                       padding: const EdgeInsets.symmetric(vertical: 15),
-                      itemCount: parts.length,
+                      itemCount: _visibleParts.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 15),
                       itemBuilder: (context, index) {
-                        final p = parts[index];
-
+                        final p = _visibleParts[index];
                         return _PartTile(
-                          docId:p['id'],
-                          title:
-                              (p['partName'] as String?)?.trim().isNotEmpty ==
-                                  true
+                          docId: p['id'] as String,
+                          title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
                               ? p['partName'] as String
                               : 'Unnamed Part',
                           partId: (p['partId'] as String?) ?? '',
@@ -254,10 +387,8 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                               : int.tryParse('${p['quantity']}') ?? 0,
                           location: (p['department'] as String?) ?? '—',
                           lastRestocked: '',
-                          imageUrl:
-                              (p['imagePath'] as String?) ?? '',
-                          inStockColor:
-                              Colors.green,
+                          imageUrl: (p['imagePath'] as String?) ?? '',
+                          inStockColor: Colors.green,
                         );
                       },
                     );
@@ -501,3 +632,40 @@ class _PartTile extends StatelessWidget {
     );
   }
 }
+
+class _SquareIconButton extends StatelessWidget {
+  final VoidCallback onPressed;
+  final Color bgColor;
+  final Color borderColor;
+  final IconData icon;
+  final String? tooltip;
+
+  const _SquareIconButton({
+    super.key,
+    required this.onPressed,
+    required this.bgColor,
+    required this.borderColor,
+    required this.icon,
+    this.tooltip,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final btn = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: borderColor, width: 1.2),
+      ),
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        icon: Icon(icon, color: const Color(0xFFFAF6F4), size: 20),
+        onPressed: onPressed,
+      ),
+    );
+    return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
+  }
+}
+
