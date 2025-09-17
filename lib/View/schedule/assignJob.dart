@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_flow/View/schedule/scheduleWorkload.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../Controller/mechanics_controller.dart';
 import '../../Model/mechanics_model.dart';
@@ -79,7 +80,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
 
   @override
   Widget build(BuildContext context) {
-    // Keep _selectedMechanics length in sync with _mechanicCount
+    // Make sure _selectedMechanics length in sync with _mechanicCount ((Havent
     while (_selectedMechanics.length < _mechanicCount) {
       _selectedMechanics.add(null);
     }
@@ -254,6 +255,46 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                   ),
                   SizedBox(height: 24),
 
+                  GestureDetector(
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ScheduleWorkloadWidget(),
+                        ),
+                      );
+                    },
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: colors["FloralWhite"],
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: colors["GrayBlue"]!),
+                      ),
+                      padding: EdgeInsets.symmetric(horizontal: 16),
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'View Schedule Workload',
+                            style: GoogleFonts.urbanist(
+                              color: colors["CharcoalNavy"],
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Icon(
+                            Icons.arrow_forward_ios,
+                            size: 16,
+                            color: colors["DarkCyanBlue"],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  SizedBox(height: 24),
+
                   // Assign Mechanics Section
                   _buildSection(
                     children: [
@@ -375,26 +416,6 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
       ),
     );
   }
-
-  // InputDecoration _inputDecoration(String hint) {
-  //   return InputDecoration(
-  //     hintText: hint,
-  //     filled: true,
-  //     fillColor: colors["CulturedWhite2"],
-  //     border: OutlineInputBorder(
-  //       borderRadius: BorderRadius.circular(8),
-  //       borderSide: BorderSide(color: colors["GrayBlue"]!),
-  //     ),
-  //     enabledBorder: OutlineInputBorder(
-  //       borderRadius: BorderRadius.circular(8),
-  //       borderSide: BorderSide(color: colors["GrayBlue"]!),
-  //     ),
-  //     focusedBorder: OutlineInputBorder(
-  //       borderRadius: BorderRadius.circular(8),
-  //       borderSide: BorderSide(color: colors["DarkCyanBlue"]!),
-  //     ),
-  //   );
-  // }
 
   Widget _dateTimeContainer(String text, IconData icon) {
     return Container(

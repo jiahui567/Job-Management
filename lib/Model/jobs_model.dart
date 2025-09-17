@@ -17,6 +17,8 @@ class Jobs {
   final DateTime? reportedDateTime;
   final String title; // vehicle/service type
   final String? imageUrl;
+  final bool vehArrivalCheck;
+
 
   Jobs({
     required this.id,
@@ -33,6 +35,7 @@ class Jobs {
     this.vehicleModel,
     this.reportedDateTime,
     this.stageChecked,
+    this.vehArrivalCheck = false,
   });
 
   factory Jobs.fromFirestore(
@@ -66,6 +69,7 @@ class Jobs {
         });
         return MapEntry(stageName, map);
       });
+
     }
 
     return Jobs(
@@ -89,10 +93,11 @@ class Jobs {
       imageUrl: imageUrl,
       reassignNotes: data['reassignNotes'],
       stageChecked: stageCheckedMap,
+      vehArrivalCheck: data['vehArrivalCheck'] ?? false,
     );
   }
 
-  // passing null values
+  // Create new instance, passing value
   Jobs copyWith({
     String? title,
     String? imageUrl,
@@ -108,6 +113,7 @@ class Jobs {
     List<String>? mechanicsId,
     String? reassignNotes,
     Map<String, Map<String, bool>>? stageChecked,
+    bool? vehArrivalCheck,
   }) {
     return Jobs(
       id: id ?? this.id,
@@ -124,6 +130,7 @@ class Jobs {
       imageUrl: imageUrl ?? this.imageUrl,
       reassignNotes: reassignNotes ?? this.reassignNotes,
       stageChecked: stageChecked ?? this.stageChecked,
+      vehArrivalCheck: vehArrivalCheck ?? this.vehArrivalCheck,
     );
   }
 }

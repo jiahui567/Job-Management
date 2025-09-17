@@ -314,11 +314,15 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                         final jobDocs = snapshot.data!.docs.where((jobDoc) {
                           final jobData = jobDoc.data() as Map<String, dynamic>;
-                          final mechanics = List<String>.from(jobData['mechanicsId'] ?? []);
+                          final mechanics = List<String>.from(
+                            jobData['mechanicsId'] ?? [],
+                          );
                           final hasMechanics =
-                              mechanics.isNotEmpty && mechanics.any((e) => e.trim().isNotEmpty);
+                              mechanics.isNotEmpty &&
+                              mechanics.any((e) => e.trim().isNotEmpty);
 
-                          if (!hasMechanics) return false; // skip if no mechanic assigned
+                          if (!hasMechanics)
+                            return false; // skip if no mechanic assigned
 
                           if (selectedStatus == 'All') return true;
                           return jobData['jobStatus'] == selectedStatus;
@@ -417,6 +421,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
     required String mechanic,
     required String date,
   }) {
+    bool isVehicleArrived = job.vehArrivalCheck;
+
     return Material(
       elevation: 2,
       borderRadius: BorderRadius.circular(12),
@@ -461,42 +467,95 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Reported: $date',
+                    'Reported on: $date',
                     style: GoogleFonts.notoSans(
                       color: colors["CharcoalNavy"],
                       fontSize: 12,
                     ),
                   ),
+                  SizedBox(height: 4),
+
+                  StatefulBuilder(
+                    builder: (context, setStateCheckbox) {
+                      return Padding(
+                        padding: const EdgeInsets.only(left: 0),
+                        child: Row(
+                          children: [
+                            Transform.scale(
+                              scale: 0.8,
+                              child: Checkbox(
+                                value: isVehicleArrived,
+                                onChanged: (value) async {
+                                  if (value == true) {
+                                    // Update Firestore
+                                    await FirebaseFirestore.instance
+                                        .collection('jobs')
+                                        .doc(job.id)
+                                        .update({'vehArrivalCheck': true});
+
+                                    // Update both local state and UI
+                                    setStateCheckbox(() {
+                                      isVehicleArrived = true;
+                                    });
+                                  }
+                                },
+                                activeColor: colors["VibrantGreen"],
+                                visualDensity: VisualDensity(horizontal: -4),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            ),
+                            SizedBox(width: 4),
+                            Text(
+                              'Vehicle arrival',
+                              style: GoogleFonts.notoSans(
+                                color: isVehicleArrived
+                                    ? colors["VibrantGreen"]
+                                    : colors["CharcoalNavy"],
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
+
             Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 ElevatedButton(
-                  onPressed: () async {
-                    final serviceDoc = await FirebaseFirestore.instance
-                        .collection('services')
-                        .doc(job.serviceId)
-                        .get();
-                    final remarks = serviceDoc.exists
-                        ? serviceDoc['remarks'] ?? ''
-                        : '';
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => WSAssignJobWidget(
-                          jobId: job.id,
-                          vehicleModel: job.vehicleModel,
-                          carPlate: job.carPlate,
-                          jobType: job.jobType,
-                          jobDescription: remarks,
-                        ),
-                      ),
-                    );
-                  },
+                  onPressed: isVehicleArrived
+                      ? () async {
+                          final serviceDoc = await FirebaseFirestore.instance
+                              .collection('services')
+                              .doc(job.serviceId)
+                              .get();
+                          final remarks = serviceDoc.exists
+                              ? serviceDoc['remarks'] ?? ''
+                              : '';
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => WSAssignJobWidget(
+                                jobId: job.id,
+                                vehicleModel: job.vehicleModel,
+                                carPlate: job.carPlate,
+                                jobType: job.jobType,
+                                jobDescription: remarks,
+                              ),
+                            ),
+                          );
+                        }
+                      : null,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: colors["ImperialRed"],
+                    backgroundColor: isVehicleArrived
+                        ? colors["ImperialRed"]
+                        : colors["MediumGrey"],
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     minimumSize: Size(78, 32),
                     shape: RoundedRectangleBorder(
@@ -518,10 +577,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (context) => WSJobDetailsWidget(
-                          // pass the job that includes reportedDateTime
-                          job: job,
-                        ),
+                        builder: (context) => WSJobDetailsWidget(job: job),
                       ),
                     );
                   },

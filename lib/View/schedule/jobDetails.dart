@@ -55,8 +55,11 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                 ).format(createdAt);
               }
               String formattedRemarks = remarks.isEmpty ? 'N/A' : remarks;
-              formattedRemarks = formattedRemarks[0].toUpperCase() +
-                  (formattedRemarks.length > 1 ? formattedRemarks.substring(1) : '');
+              formattedRemarks =
+                  formattedRemarks[0].toUpperCase() +
+                  (formattedRemarks.length > 1
+                      ? formattedRemarks.substring(1)
+                      : '');
               _commentsController.text = formattedRemarks;
             });
           } else {
