@@ -6,6 +6,7 @@ import '../../Controller/mechanics_controller.dart';
 import '../../Model/jobs_model.dart';
 import '../../Model/mechanics_model.dart';
 import '../cms/cus_profile.dart';
+import '../invoice/inv_createInvoice.dart';
 import '../vehicle/vehicle_detail.dart';
 import 'colouring.dart';
 
@@ -23,21 +24,29 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   int _mechanicCount = 1;
   List<String?> _selectedMechanics = [null];
   List<String> _mechanicNames = [];
+  List<Mechanics> _mechanicsList = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
-  final TextEditingController _jobDescController = TextEditingController();
+  // final TextEditingController _jobDescController = TextEditingController();
   String? _vehicleId;
   String? _customerId;
   bool _linking = true;
+
   @override
   void initState() {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
-    _fetchJobDescription();
+    // _fetchJobDescription();
     _initializeTimelineStages();
     _resolveIds();
+    MechanicsController().getAllMechanics().then((list) {
+      setState(() {
+        _mechanicsList = list;
+      });
+    });
   }
+
   Future<void> _resolveIds() async {
     try {
       // 1) service → vehicleId
@@ -72,6 +81,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       );
     }
   }
+
   void _initializeTimelineStages() {
     final stageTitles = [
       'Overview Checking',
@@ -121,32 +131,32 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     }
   }
 
-  Future<void> _fetchJobDescription() async {
-    if (widget.job.serviceId.isEmpty) {
-      _jobDescController.text = 'N/A';
-      return;
-    }
-
-    final doc = await FirebaseFirestore.instance
-        .collection('services')
-        .doc(widget.job.serviceId)
-        .get();
-
-    if (doc.exists) {
-      final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
-      final formatted = remarks.isEmpty
-          ? 'N/A'
-          : remarks[0].toUpperCase() +
-                (remarks.length > 1 ? remarks.substring(1) : '');
-      setState(() {
-        _jobDescController.text = formatted;
-      });
-    } else {
-      setState(() {
-        _jobDescController.text = 'N/A';
-      });
-    }
-  }
+  // Future<void> _fetchJobDescription() async {
+  //   if (widget.job.serviceId.isEmpty) {
+  //     _jobDescController.text = 'N/A';
+  //     return;
+  //   }
+  //
+  //   final doc = await FirebaseFirestore.instance
+  //       .collection('services')
+  //       .doc(widget.job.serviceId)
+  //       .get();
+  //
+  //   if (doc.exists) {
+  //     final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
+  //     final formatted = remarks.isEmpty
+  //         ? 'N/A'
+  //         : remarks[0].toUpperCase() +
+  //               (remarks.length > 1 ? remarks.substring(1) : '');
+  //     setState(() {
+  //       _jobDescController.text = formatted;
+  //     });
+  //   } else {
+  //     setState(() {
+  //       _jobDescController.text = 'N/A';
+  //     });
+  //   }
+  // }
 
   Future<void> _updateStageChecked(
     String stageTitle,
@@ -600,32 +610,30 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Add Invoice button
-                    GestureDetector(
-                      onTap: () {
-                        // Navigate to AddInvoicePage
-                        // Navigator.of(context).push(
-                        //   MaterialPageRoute(
-                        //     builder: (context) => AddInvoicePage(
-                        //       jobId: widget.job.id,
-                        //     ),
-                        //   ),
-                        // );
-                      },
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        margin: const EdgeInsets.only(right: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.pinkAccent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.note_add,
-                          color: Colors.white,
-                          size: 18,
+                    if (jobStatus['text'] == 'Done')
+                      GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const INVCreateNewInvWidget(),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          margin: const EdgeInsets.only(right: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.pinkAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.note_add,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                         ),
                       ),
-                    ),
 
                     // Status badge
                     Container(
@@ -661,29 +669,31 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               buttonText: 'View Vehicle',
               onPressed: (!_linking && _vehicleId != null)
                   ? () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => VMVehicleDetailWidget(docId: _vehicleId!),
-                  ),
-                );
-              }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              VMVehicleDetailWidget(docId: _vehicleId!),
+                        ),
+                      );
+                    }
                   : null,
             ),
             _buildInfoSection(
               title: 'Customer Details',
               icon: Icons.person,
               buttonText: 'View Profile',
-                onPressed: (!_linking && _customerId != null)
-                    ? () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CRMCustomerProfilePage(customerId: _customerId!),
-                    ),
-                  );
-                }
-                    : null
+              onPressed: (!_linking && _customerId != null)
+                  ? () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CRMCustomerProfilePage(customerId: _customerId!),
+                        ),
+                      );
+                    }
+                  : null,
             ),
             _buildJobDetailsSection(),
           ],
@@ -696,7 +706,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     required String title,
     required IconData icon,
     required String buttonText,
-    VoidCallback? onPressed, // <— add this
+    VoidCallback? onPressed,
   }) {
     final bool enabled = onPressed != null;
 
@@ -717,11 +727,18 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             Icon(icon, color: colors["DarkCyanBlue"], size: 20),
             const SizedBox(width: 8),
             ElevatedButton(
-              onPressed: onPressed, // <— use it
+              onPressed: onPressed,
               style: ElevatedButton.styleFrom(
-                backgroundColor: enabled ? colors["CharcoalNavy"] : colors["MediumGrey"],
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                backgroundColor: enabled
+                    ? colors["CharcoalNavy"]
+                    : colors["MediumGrey"],
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
               child: Text(
                 buttonText,
@@ -734,7 +751,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       ],
     );
   }
-
 
   Widget _buildJobDetailsSection() {
     // Get current overall job status color
@@ -758,9 +774,12 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
           widget.job.jobType != null ? toTitleCase(widget.job.jobType!) : 'N/A',
           jobStatus['color'],
         ),
+        // Job Description
         _buildDetailRow(
           Icons.description,
-          _jobDescController.text.isNotEmpty ? _jobDescController.text : 'N/A',
+          widget.job.jobDescription != null && widget.job.jobDescription!.isNotEmpty
+              ? toTitleCase(widget.job.jobDescription!)
+              : 'No remarks',
           jobStatus['color'],
         ),
         // Assigned Mechanic
@@ -771,6 +790,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               : 'Assigned to: N/A',
           jobStatus['color'],
         ),
+        // Reported Date
         _buildDetailRow(
           Icons.report,
           widget.job.reportedDateTime != null
@@ -781,9 +801,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         // Date & Time Assigned
         _buildDetailRow(
           Icons.calendar_month,
-          widget.job.assignDateTime != null
-              ? 'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.assignDateTime)}'
-              : 'Date & Time Assigned: N/A',
+          'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.assignDateTime)}',
           jobStatus['color'],
         ),
       ],
@@ -1087,12 +1105,14 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               ),
               IconButton(
                 icon: Icon(Icons.add, size: 14, color: colors["DarkCyanBlue"]),
-                onPressed: () {
-                  setState(() {
-                    _mechanicCount++;
-                    _selectedMechanics.add(null);
-                  });
-                },
+                onPressed: _mechanicCount < _mechanicsList.length
+                    ? () {
+                        setState(() {
+                          _mechanicCount++;
+                          _selectedMechanics.add(null);
+                        });
+                      }
+                    : null,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
