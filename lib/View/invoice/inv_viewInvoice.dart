@@ -547,6 +547,7 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
 
                                   // Extract data with fallbacks
                                   final customerName = customer['name'] ?? 'Unknown Customer';
+                                  final customerContact = customer['phone'] ?? 'Unknown Contact';
                                   final carType = vehicle['carType'] ?? vehicle['model'] ?? 'Unknown Vehicle';
                                   final plateNumber = vehicle['plateNumber'] ?? 'No Plate';
                                   final status = invoice['status'] ?? 'UNKNOWN';
@@ -569,6 +570,7 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
                                       child: _buildInvoiceItem(
                                         invoiceNumber: invoiceId.substring(0, invoiceId.length > 8 ? 8 : invoiceId.length),
                                         customerName: customerName,
+                                        customerContact: customerContact,
                                         carType: carType,
                                         plate: plateNumber,
                                         amount: 'RM ${totalAmount.toStringAsFixed(2)}',
@@ -610,6 +612,7 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
 
   Widget _buildInvoiceItem({
     required String invoiceNumber,
+    required String customerContact,
     required String customerName,
     required String carType,
     required String plate,
@@ -645,10 +648,11 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '#$invoiceNumber',
+                    'Contact: $customerContact',
                     style: const TextStyle(
                       color: Color(0xFF3A506B),
                       fontWeight: FontWeight.w600,
+                      fontSize: 16,
                     ),
                   ),
                   Container(

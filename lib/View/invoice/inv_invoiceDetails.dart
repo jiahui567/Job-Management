@@ -50,10 +50,10 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
       final parts = service['parts'] as List<dynamic>? ?? [];
       if (parts.isNotEmpty) {
         for (var partData in parts) {
-          final lineTotal = (partData['lineTotal'] is num)
-              ? (partData['lineTotal'] as num).toDouble()
-              : double.tryParse(partData['lineTotal'].toString()) ?? 0.0;
-          total += lineTotal;
+          final partGrandTotal = (partData['grandTotal'] is num)
+              ? (partData['grandTotal'] as num).toDouble()
+              : double.tryParse(partData['grandTotal'].toString()) ?? 0.0;
+          total += partGrandTotal;
         }
       } else {
         // If no parts, add the service price/grandTotal
@@ -261,7 +261,7 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                                         const SizedBox(height: 8),
                                         _buildInfoRow('Customer Name :', customerName),
                                         const SizedBox(height: 12),
-                                        _buildInfoRow('Customer Phone Number :', customerPhone),
+                                        _buildInfoRow('Customer Contact :', customerPhone),
                                         const SizedBox(height: 12),
                                         _buildInfoRow('Customer Email :', customerEmail),
                                         const SizedBox(height: 12),
@@ -423,9 +423,9 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                                             final unitPrice = (partData['unitPrice'] is num)
                                                 ? (partData['unitPrice'] as num).toDouble()
                                                 : double.tryParse(partData['unitPrice'].toString()) ?? 0.0;
-                                            final lineTotal = (partData['lineTotal'] is num)
-                                                ? (partData['lineTotal'] as num).toDouble()
-                                                : double.tryParse(partData['lineTotal'].toString()) ?? 0.0;
+                                            final grandTotal = (partData['grandTotal'] is num)
+                                                ? (partData['grandTotal'] as num).toDouble()
+                                                : double.tryParse(partData['grandTotal'].toString()) ?? 0.0;
 
                                             return Column(
                                               children: [
@@ -433,7 +433,7 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                                                   partName,
                                                   quantity.toString(),
                                                   'RM ${unitPrice.toStringAsFixed(2)}',
-                                                  'RM ${lineTotal.toStringAsFixed(2)}',
+                                                  'RM ${grandTotal.toStringAsFixed(2)}',
                                                 ),
                                                 const Divider(thickness: 1, color: Color(0xFFE0E3E7)),
                                               ],
@@ -445,20 +445,6 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                                           final serviceTotalAmount = (serviceTotal is num)
                                               ? serviceTotal.toDouble()
                                               : double.tryParse(serviceTotal.toString()) ?? 0.0;
-
-                                          serviceWidgets.add(
-                                            Column(
-                                              children: [
-                                                _buildInvoiceItem(
-                                                  serviceType,
-                                                  '1',
-                                                  'RM ${serviceTotalAmount.toStringAsFixed(2)}',
-                                                  'RM ${serviceTotalAmount.toStringAsFixed(2)}',
-                                                ),
-                                                const Divider(thickness: 1, color: Color(0xFFE0E3E7)),
-                                              ],
-                                            ),
-                                          );
                                         }
 
                                         return serviceWidgets;
