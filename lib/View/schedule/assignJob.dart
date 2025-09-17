@@ -237,12 +237,15 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                                 ),
                                 IconButton(
                                   icon: Icon(Icons.add, size: 14),
-                                  onPressed: () {
-                                    setState(() {
-                                      _mechanicCount++;
-                                      _selectedMechanics.add(null);
-                                    });
-                                  },
+                                  onPressed:
+                                      _mechanicCount < _mechanicsList.length
+                                      ? () {
+                                          setState(() {
+                                            _mechanicCount++;
+                                            _selectedMechanics.add(null);
+                                          });
+                                        }
+                                      : null,
                                   padding: EdgeInsets.zero,
                                   constraints: BoxConstraints(),
                                 ),
