@@ -191,12 +191,11 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleData?['model'] ?? '-',
                                     );
 
-                                    // Convert assignDateTime to 12-hour format
-                                    final assignTime = TimeOfDay.fromDateTime(
-                                      job.assignDateTime,
-                                    );
 
-                                    final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
+                                    final serviceDate =
+                                        (serviceData?['serviceDate']
+                                                as Timestamp?)
+                                            ?.toDate();
 
                                     final vehicleDisplay = '$brand $model';
                                     final jobWithDetails = job.copyWith(
@@ -204,13 +203,18 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleModel: vehicleDisplay,
                                       carPlate: plateNumber,
                                       jobType: serviceType,
-                                      reportedDateTime: serviceDate ?? job.reportedDateTime,
+                                      reportedDateTime:
+                                          serviceDate ?? job.reportedDateTime,
                                     );
 
-                                    final formattedDate = jobWithDetails.reportedDateTime != null
-                                        ? DateFormat('dd/MM/yyyy || hh:mm a').format(jobWithDetails.reportedDateTime!)
+                                    final formattedDate =
+                                        jobWithDetails.reportedDateTime != null
+                                        ? DateFormat(
+                                            'dd/MM/yyyy || hh:mm a',
+                                          ).format(
+                                            jobWithDetails.reportedDateTime!,
+                                          )
                                         : 'N/A';
-
 
                                     return Padding(
                                       padding: const EdgeInsets.only(
@@ -623,8 +627,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
               padding: EdgeInsets.all(16),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  job.imageUrl ?? 'https://picsum.photos/90/90',
+                child: Image.asset(
+                  'assets/images/defaultJob.jpeg',
                   width: 90,
                   height: 90,
                   fit: BoxFit.cover,

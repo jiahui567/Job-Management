@@ -99,7 +99,8 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                   }
 
                   return SingleChildScrollView(
-                    scrollDirection: Axis.horizontal, // make it scrollable horizontally
+                    scrollDirection: Axis.horizontal,
+                    // make it scrollable horizontally
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Row(
                       children: mechanics.map((mechanic) {
@@ -457,7 +458,7 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                     style: GoogleFonts.urbanist(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
-                      color: colors["CharcoalNavy"]!.withValues(alpha:0.8),
+                      color: colors["CharcoalNavy"]!.withValues(alpha: 0.8),
                     ),
                   ),
                 ],

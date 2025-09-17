@@ -56,8 +56,9 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                 _reportedController.text = 'N/A';
               }
 
-              String formattedRemarks =
-              remarks.isEmpty ? 'N/A' : remarks[0].toUpperCase() + remarks.substring(1);
+              String formattedRemarks = remarks.isEmpty
+                  ? 'N/A'
+                  : remarks[0].toUpperCase() + remarks.substring(1);
               _commentsController.text = formattedRemarks;
             });
           } else {
@@ -66,7 +67,7 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
               _commentsController.text = 'N/A';
             });
           }
-    });
+        });
   }
 
   @override

@@ -19,6 +19,7 @@ class WSJobLogWidget extends StatefulWidget {
 class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   final TextEditingController _notesController = TextEditingController();
   int _mechanicCount = 1;
+  List<Mechanics> _mechanicsList = [];
   List<String?> _selectedMechanics = [null];
   List<String> _mechanicNames = [];
   String _existingReassignNotes = '';
@@ -32,6 +33,11 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     _fetchReassignNotes();
     _fetchJobDescription();
     _initializeTimelineStages();
+    MechanicsController().getAllMechanics().then((list) {
+      setState(() {
+        _mechanicsList = list;
+      });
+    });
   }
 
   void _initializeTimelineStages() {
@@ -562,32 +568,33 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     // Add Invoice button
-                    GestureDetector(
-                      onTap: () {
-                        // Navigate to AddInvoicePage
-                        // Navigator.of(context).push(
-                        //   MaterialPageRoute(
-                        //     builder: (context) => AddInvoicePage(
-                        //       jobId: widget.job.id,
-                        //     ),
-                        //   ),
-                        // );
-                      },
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        margin: const EdgeInsets.only(right: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.pinkAccent,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.note_add,
-                          color: Colors.white,
-                          size: 18,
+                    if (jobStatus['text'] == 'Done')
+                      GestureDetector(
+                        onTap: () {
+                          // Navigate to AddInvoicePage
+                          // Navigator.of(context).push(
+                          //   MaterialPageRoute(
+                          //     builder: (context) => AddInvoicePage(
+                          //       jobId: widget.job.id,
+                          //     ),
+                          //   ),
+                          // );
+                        },
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          margin: const EdgeInsets.only(right: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.pinkAccent,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.note_add,
+                            color: Colors.white,
+                            size: 18,
+                          ),
                         ),
                       ),
-                    ),
 
                     // Status badge
                     Container(
@@ -1030,12 +1037,14 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               ),
               IconButton(
                 icon: Icon(Icons.add, size: 14, color: colors["DarkCyanBlue"]),
-                onPressed: () {
-                  setState(() {
-                    _mechanicCount++;
-                    _selectedMechanics.add(null);
-                  });
-                },
+                onPressed: _mechanicCount < _mechanicsList.length
+                    ? () {
+                        setState(() {
+                          _mechanicCount++;
+                          _selectedMechanics.add(null);
+                        });
+                      }
+                    : null,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
