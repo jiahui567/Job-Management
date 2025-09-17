@@ -28,6 +28,10 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
   String _search = '';
+  String? _selectedBrand;
+  String? _selectedFuelType;
+  static const RangeValues kDefaultYearRange = RangeValues(2000, 2025);
+  static const RangeValues kDefaultMileageRange = RangeValues(0, 200000);
   @override
   void initState() {
     super.initState();
@@ -39,7 +43,25 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
     _searchController.dispose();
     super.dispose();
   }
+  RangeValues _yearRange = kDefaultYearRange;
+  RangeValues _mileageRange = kDefaultMileageRange;
+  bool get _hasAnyFilter =>
+      (_selectedBrand?.isNotEmpty ?? false) ||
+          (_selectedFuelType?.isNotEmpty ?? false) ||
+          _yearRange != kDefaultYearRange ||
+          _mileageRange != kDefaultMileageRange ||
+          _search.isNotEmpty;
 
+  void _clearAllFilters() {
+    setState(() {
+      _selectedBrand = null;
+      _selectedFuelType = null;
+      _yearRange = kDefaultYearRange;
+      _mileageRange = kDefaultMileageRange;
+      _searchController.clear();
+      _search = '';
+    });
+  }
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -67,17 +89,25 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
           actions: [
             Padding(
               padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-              child: IconButton(
-                iconSize: 48,
-                icon: Icon(Icons.add_rounded, color: Colors.white, size: 24),
-                onPressed: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const VMAddVehicleWidget(),
-                    ),
-                  );
-                },
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Color(0xFF2ca212),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  iconSize: 48,
+                  icon: Icon(Icons.add_rounded, color: Colors.white, size: 24),
+                  onPressed: () async {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const VMAddVehicleWidget(),
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ],
@@ -174,246 +204,401 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                           color: Colors.black,
                           size: 24,
                         ),
-                        onPressed: () async {
+                          onPressed: () async {
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              shape: const RoundedRectangleBorder(
+                                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                              ),
+                              builder: (context) {
+                                return StatefulBuilder(
+                                  builder: (context, setModalState) {
+                                    return Padding(
+                                      padding: const EdgeInsets.all(16),
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text("Filters", style: Theme.of(context).textTheme.titleLarge),
 
+                                          const SizedBox(height: 16),
 
-                        },
+                                          // 🔹 Brand dropdown (from DB)
+                                          FutureBuilder<QuerySnapshot>(
+                                            future: FirebaseFirestore.instance
+                                                .collection('vehicles')
+                                                .get(),
+                                            builder: (context, snapshot) {
+                                              if (!snapshot.hasData) {
+                                                return const CircularProgressIndicator();
+                                              }
+                                              final brands = snapshot.data!.docs
+                                                  .map((doc) => doc['brand']?.toString() ?? '')
+                                                  .where((b) => b.isNotEmpty)
+                                                  .toSet()
+                                                  .toList();
+
+                                              return DropdownButtonFormField<String>(
+                                                value: _selectedBrand,
+                                                hint: const Text("Select Brand"),
+                                                items: brands
+                                                    .map((b) => DropdownMenuItem(
+                                                  value: b,
+                                                  child: Text(b),
+                                                ))
+                                                    .toList(),
+                                                onChanged: (val) {
+                                                  setModalState(() => _selectedBrand = val);
+                                                  setState(() => _selectedBrand = val);
+                                                },
+                                              );
+                                            },
+                                          ),
+
+                                          const SizedBox(height: 16),
+
+                                          DropdownButtonFormField<String>(
+                                            value: _selectedFuelType,
+                                            hint: const Text("Select Fuel Type"),
+                                            items: const [
+                                              DropdownMenuItem(value: 'gasoline', child: Text('Gasoline')),
+                                              DropdownMenuItem(value: 'diesel', child: Text('Diesel')),
+                                              DropdownMenuItem(value: 'electric', child: Text('Electric')),
+                                              DropdownMenuItem(value: 'hybrid', child: Text('Hybrid')),
+                                            ],
+                                            onChanged: (val) {
+                                              setModalState(() => _selectedFuelType = val);
+                                              setState(() => _selectedFuelType = val);
+                                            },
+                                          ),
+
+                                          const SizedBox(height: 16),
+
+                                          Text("Year Range: ${_yearRange.start.round()} - ${_yearRange.end.round()}"),
+                                          RangeSlider(
+                                            values: _yearRange,
+                                            min: 1990,
+                                            max: DateTime.now().year.toDouble(),
+                                            divisions: 30,
+                                            labels: RangeLabels(
+                                              _yearRange.start.round().toString(),
+                                              _yearRange.end.round().toString(),
+                                            ),
+                                            onChanged: (val) {
+                                              setModalState(() => _yearRange = val);
+                                              setState(() => _yearRange = val);
+                                            },
+                                          ),
+
+                                          const SizedBox(height: 16),
+
+                                          Text("Mileage: ${_mileageRange.start.round()} - ${_mileageRange.end.round()} km"),
+                                          RangeSlider(
+                                            values: _mileageRange,
+                                            min: 0,
+                                            max: 300000,
+                                            divisions: 30,
+                                            labels: RangeLabels(
+                                              _mileageRange.start.round().toString(),
+                                              _mileageRange.end.round().toString(),
+                                            ),
+                                            onChanged: (val) {
+                                              setModalState(() => _mileageRange = val);
+                                              setState(() => _mileageRange = val);
+                                            },
+                                          ),
+
+                                          const SizedBox(height: 20),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: OutlinedButton(
+                                                  onPressed: () {
+                                                    setState(() {
+                                                      _selectedBrand = null;
+                                                      _selectedFuelType = null;
+                                                      _yearRange = kDefaultYearRange;
+                                                      _mileageRange = kDefaultMileageRange;
+                                                    });
+                                                    Navigator.pop(context);
+                                                  },
+                                                  child: const Text("Clear Filters"),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: ElevatedButton(
+                                                  onPressed: () {
+                                                    Navigator.pop(context);
+                                                  },
+                                                  child: const Text("Apply"),
+                                                ),
+                                              ),
+                                            ],
+                                          )
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            );
+                          }
                       ),
                     ],
                   ),
                 ),
                 SizedBox(height: 12),
+                if (_hasAnyFilter)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if ((_selectedBrand?.isNotEmpty ?? false))
+                                InputChip(
+                                  label: Text('Brand: ${_selectedBrand!}'),
+                                  onDeleted: () => setState(() => _selectedBrand = null),
+                                ),
+                              if ((_selectedFuelType?.isNotEmpty ?? false))
+                                InputChip(
+                                  label: Text('Fuel: ${_selectedFuelType!}'),
+                                  onDeleted: () => setState(() => _selectedFuelType = null),
+                                ),
+                              if (_yearRange != kDefaultYearRange)
+                                InputChip(
+                                  label: Text('Year: ${_yearRange.start.round()}–${_yearRange.end.round()}'),
+                                  onDeleted: () => setState(() => _yearRange = kDefaultYearRange),
+                                ),
+                              if (_mileageRange != kDefaultMileageRange)
+                                InputChip(
+                                  label: Text('Mileage: ${_mileageRange.start.round()}–${_mileageRange.end.round()} km'),
+                                  onDeleted: () => setState(() => _mileageRange = kDefaultMileageRange),
+                                ),
+                              if (_search.isNotEmpty)
+                                InputChip(
+                                  label: Text('Search: $_search'),
+                                  onDeleted: () {
+                                    setState(() {
+                                      _searchController.clear();
+                                      _search = '';
+                                    });
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _clearAllFilters,
+                          child: const Text('Clear all'),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                SizedBox(height:12),
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 0),
-                    child: ListView(
-                      padding: EdgeInsets.zero,
-                      shrinkWrap: true,
-                      scrollDirection: Axis.vertical,
-                      children: [
-                        InkWell(
-                          splashColor: Colors.transparent,
-                          focusColor: Colors.transparent,
-                          hoverColor: Colors.transparent,
-                          highlightColor: Colors.transparent,
-                          child: Material(
-                            color: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: StreamBuilder<List<Map<String, dynamic>>>(
+                      stream: vehicleService.streamVehiclesWithCustomer(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
 
-                                child: StreamBuilder<List<Map<String, dynamic>>>(
-                                  stream: vehicleService.streamVehiclesWithCustomer(),
-                                  builder: (context, snapshot) {
-                                    if (!snapshot.hasData) {
-                                      return Center(
-                                        child: CircularProgressIndicator(),
-                                      );
-                                    }
-                                    final all = snapshot.data!;
-                                    final term = _search.toLowerCase();
+                        if (!snapshot.hasData) {
+                          return const Center(child: Text("No data available"));
+                        }
 
-                                    bool matches(String? s) =>
-                                        (s ?? '').toLowerCase().contains(term);
+                        final all = snapshot.data!;
+                        final term = _search.toLowerCase();
 
-                                    final list = term.isEmpty
-                                        ? all
-                                        : all.where((row) {
-                                      final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
-                                      final cus = (row['customer'] ?? {}) as Map<String, dynamic>;
+                        bool matches(String? s) => (s ?? '').toLowerCase().contains(term);
 
-                                      return matches(vehicle['plateNumber']?.toString()) ||
-                                          matches(vehicle['model']?.toString()) ||
-                                          matches(vehicle['brand']?.toString()) ||
-                                          matches(vehicle['vin']?.toString()) ||
-                                          matches(cus['name']?.toString());
-                                    }).toList();
+                        final list = all.where((row) {
+                          final vehicle = row['vehicle'] as Map<String, dynamic>;
+                          final cus = row['customer'] as Map<String, dynamic>;
 
-                                    if (list.isEmpty) {
-                                      return const Center(child: Text('No results for your search.'));
-                                    }
-                                    return ListView.builder(
-                                      shrinkWrap: true,
-                                      physics: NeverScrollableScrollPhysics(),
-                                      itemCount: list.length,
-                                      itemBuilder: (context, index) {
-                                        final row = list[index];
-                                        final vehicle = (row['vehicle'] ?? {}) as Map<String, dynamic>;
-                                        final customer = (row['customer'] ?? {}) as Map<String, dynamic>;
-                                        final docId = row['vehicleId'] as String;
-                                        final base64Image = vehicle['photoBase64'];
-                                        final plateNumber = vehicle['plateNumber'] ?? 'N/A';
-                                        final model = vehicle['model'] ?? 'N/A';
-                                        Uint8List? bytes;
-                                        if (base64Image != null && base64Image.isNotEmpty) {
-                                          try {
-                                            bytes = base64Decode(base64Image);
-                                          } catch (e) {
-                                            debugPrint(
-                                              "Error decoding base64: $e");
-                                          }
-                                        }
-                                        return Container(
-                                          width: double.infinity,
-                                          margin: EdgeInsets.symmetric(vertical: 8),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: Color(0xFF233d4a),
-                                              width: 1.5,
-                                            ),
-                                          ),
-                                          child: InkWell(
-                                            splashColor: Colors.transparent,
-                                            focusColor: Colors.transparent,
-                                            hoverColor: Colors.transparent,
-                                            highlightColor: Colors.transparent,
-                                            onTap: () {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (context) => VMVehicleDetailWidget(docId: docId),
-                                                ),
-                                              );
-                                            },
-                                            child: Padding(
-                                              padding: EdgeInsets.all(16),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.max,
-                                                children: [
+                          // 🔹 Filter conditions
+                          final brandMatch =
+                              _selectedBrand == null || vehicle['brand'] == _selectedBrand;
 
-                                                  if (bytes != null)
-                                                    ClipRRect(
-                                                      borderRadius: BorderRadius.circular(8),
-                                                      child: Image.memory(
-                                                        bytes,
-                                                        width: 80,
-                                                        height: 60,
-                                                        fit: BoxFit.cover,
-                                                      ),
-                                                    )
-                                                  else
-                                                    const Icon(Icons.directions_car, size: 40, color: Colors.grey),
+                          final fuelMatch =
+                              _selectedFuelType == null || vehicle['fuelType'] == _selectedFuelType;
+
+                          final year = int.tryParse(vehicle['year']?.toString() ?? '0') ?? 0;
+                          final yearMatch =
+                              year >= _yearRange.start.round() && year <= _yearRange.end.round();
+
+                          final mileage = int.tryParse(vehicle['mileage']?.toString() ?? '0') ?? 0;
+                          final mileageMatch =
+                              mileage >= _mileageRange.start.round() && mileage <= _mileageRange.end.round();
 
 
-                                                  SizedBox(width: 20),
-                                                  Expanded(
-                                                    child: Column(
-                                                      mainAxisSize: MainAxisSize.max,
-                                                      crossAxisAlignment:
-                                                          CrossAxisAlignment.start,
-                                                      children: [
-                                                        SizedBox(height: 4),
-                                                        Text(
-                                                          plateNumber,
-                                                          style: GoogleFonts.notoSans(
-                                                            textStyle: Theme.of(context)
-                                                                .textTheme
-                                                                .headlineMedium
-                                                                ?.copyWith(
-                                                                  letterSpacing: 0.0,
-                                                                  color: Colors.black,
-                                                                  fontSize: 18,
-                                                                  fontWeight:
-                                                                      FontWeight.w800,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        SizedBox(height: 4),
-                                                        Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.max,
-                                                          children: [
-                                                            Icon(
-                                                              Icons
-                                                                  .confirmation_number_outlined,
-                                                              color: Color(0xFF57636C),
-                                                              size: 18,
-                                                            ),
-                                                            SizedBox(width: 8),
-                                                            Text(
-                                                              model,
-                                                              style: GoogleFonts.notoSans(
-                                                                textStyle:
-                                                                    Theme.of(context)
-                                                                        .textTheme
-                                                                        .headlineMedium
-                                                                        ?.copyWith(
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          color: Color(
-                                                                            0xFF57636c,
-                                                                          ),
-                                                                          fontSize: 16,
-                                                                          fontWeight:
-                                                                              FontWeight
-                                                                                  .w600,
-                                                                        ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                        SizedBox(height: 6),
-                                                        Row(
-                                                          mainAxisSize:
-                                                              MainAxisSize.max,
-                                                          children: [
-                                                            Icon(
-                                                              Icons.person_outline,
-                                                              color: Color(0xFF57636C),
-                                                              size: 18,
-                                                            ),
-                                                            SizedBox(width: 8),
+                          final searchMatch = term.isEmpty ||
+                              matches(vehicle['plateNumber']?.toString()) ||
+                              matches(vehicle['model']?.toString()) ||
+                              matches(cus['name']?.toString());
 
-                                                            Text(
-                                                              "${customer['name']}",
-                                                              style: GoogleFonts.notoSans(
-                                                                textStyle:
-                                                                    Theme.of(context)
-                                                                        .textTheme
-                                                                        .headlineMedium
-                                                                        ?.copyWith(
-                                                                          letterSpacing:
-                                                                              0.0,
-                                                                          color: Color(
-                                                                            0xFF57636c,
-                                                                          ),
-                                                                          fontSize: 16,
-                                                                          fontWeight:
-                                                                              FontWeight
-                                                                                  .w600,
-                                                                        ),
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  SizedBox(width: 4),
-                                                  Icon(
-                                                    Icons.chevron_right_rounded,
-                                                    color: Color(0xFF57636C),
-                                                    size: 20,
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    );
-                                  },
+
+                          return brandMatch &&
+                              fuelMatch &&
+                              yearMatch &&
+                              mileageMatch &&
+                              searchMatch;
+                        }).toList();
+                        final totalVehicles = list.length;
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 🔹 Counter box
+                            Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFF021036), width: 1.5),
+                                boxShadow: const [
+                                  BoxShadow(
+                                    blurRadius: 4,
+                                    color: Colors.black12,
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: Text(
+                                "Total Vehicles: $totalVehicles",
+                                style: GoogleFonts.notoSans(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black,
                                 ),
                               ),
                             ),
 
+                            // 🔹 List / Empty state
+                            if (list.isEmpty)
+                              const Expanded(
+                                child: Center(child: Text("No results for your search.")),
+                              )
+                            else
+                              Expanded(
+                                child: ListView.builder(
+                                  padding: EdgeInsets.zero,
+                                  itemCount: list.length,
+                                  itemBuilder: (context, index) {
+                                    final row = list[index];
+                                    final vehicle = row['vehicle'] as Map<String, dynamic>;
+                                    final customer = row['customer'] as Map<String, dynamic>;
+                                    final docId = row['vehicleId'] as String;
+                                    final base64Image = vehicle['photoBase64'];
+                                    final plateNumber = vehicle['plateNumber'] ?? 'N/A';
+                                    final model = vehicle['model'] ?? 'N/A';
+                                    final brand = vehicle['brand'] ?? 'N/A';
+                                    Uint8List? bytes;
+                                    if (base64Image != null && base64Image.isNotEmpty) {
+                                      try {
+                                        bytes = base64Decode(base64Image);
+                                      } catch (e) {
+                                        debugPrint("Error decoding base64: $e");
+                                      }
+                                    }
 
-                      ],
+                                    return Container(
+                                      margin: const EdgeInsets.symmetric(vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: const Color(0xFF233d4a), width: 1.5),
+                                      ),
+                                      child: ListTile(
+                                        leading: bytes != null
+                                            ? ClipRRect(
+                                          borderRadius: BorderRadius.circular(8),
+                                          child: Image.memory(
+                                            bytes,
+                                            width: 80,
+                                            height: 60,
+                                            fit: BoxFit.cover,
+                                          ),
+                                        )
+                                            : const Icon(Icons.directions_car,
+                                            size: 40, color: Colors.grey),
+                                        title: Text(
+                                          plateNumber,
+                                          style: GoogleFonts.notoSans(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.black,
+                                          ),
+                                        ),
+                                        subtitle: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                const Icon(Icons.confirmation_number_outlined,
+                                                    size: 16, color: Color(0xFF57636C)),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  "$brand $model",
+                                                  style: GoogleFonts.notoSans(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: const Color(0xFF57636C),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            const SizedBox(height: 4),
+                                            Row(
+                                              children: [
+                                                const Icon(Icons.person_outline,
+                                                    size: 16, color: Color(0xFF57636C)),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  customer['name'] ?? '',
+                                                  style: GoogleFonts.notoSans(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: const Color(0xFF57636C),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                        trailing: const Icon(Icons.chevron_right_rounded,
+                                            color: Color(0xFF57636C)),
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => VMVehicleDetailWidget(docId: docId),
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
+
               ],
             ),
           ),
