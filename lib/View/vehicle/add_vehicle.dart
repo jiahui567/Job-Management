@@ -28,6 +28,15 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
       SnackBar(content: Text(msg)),
     );
   }
+  String? _selectedCustomerPhone;
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) return parts.first[0].toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _vehicleMakeController = TextEditingController();
   final TextEditingController _vehicleModelController = TextEditingController();
@@ -65,45 +74,106 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
     _engineController.dispose();
 
   }
-  void _selectCustomer() async {
-    showModalBottomSheet(
+  Future<void> _selectCustomer() async {
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
       context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
       builder: (context) {
-        return FutureBuilder<QuerySnapshot>(
-          future: FirebaseFirestore.instance
-              .collection('customers')
-              .orderBy('createdAt', descending: true)
-              .limit(10)
-              .get(),
-          builder: (context, snapshot) {
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final customers = snapshot.data!.docs;
-            return ListView.builder(
-              itemCount: customers.length,
-              itemBuilder: (context, index) {
-                final customer = customers[index];
-                final name = customer['name'];
-                final phone = customer['phone'];
-                return ListTile(
-                  title: Text(name),
-                  subtitle: Text(phone),
-                  onTap: () {
-                    setState(() {
-                      _selectedCustomerId = customer.id;
-                      _selectedCustomerName = name;
-                    });
-                    Navigator.pop(context);
-                  },
-                );
-              },
-            );
-          },
+        return SafeArea(
+          child: SizedBox(
+            height: 420, // simple fixed height sheet
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                children: [
+                  // small grabber
+                  Container(
+                    width: 40, height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.black26,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Select Customer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(height: 8),
+                  Expanded(
+                    child: FutureBuilder<QuerySnapshot>(
+                      future: FirebaseFirestore.instance
+                          .collection('customers')
+                          .orderBy('createdAt', descending: true)
+                          .limit(50)
+                          .get(),
+                      builder: (context, snapshot) {
+                        if (!snapshot.hasData) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        final docs = snapshot.data!.docs;
+                        if (docs.isEmpty) {
+                          return const Center(child: Text('No customers found.'));
+                        }
+                        return ListView.separated(
+                          itemCount: docs.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 8),
+                          itemBuilder: (context, index) {
+                            final d = docs[index];
+                            final data = d.data() as Map<String, dynamic>;
+                            final name = (data['name'] ?? '').toString();
+                            final phone = (data['phone'] ?? '').toString();
+
+                            return Material(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                shape: RoundedRectangleBorder(
+                                  side: const BorderSide(color: Color(0xFFE0E3E7)),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                leading: CircleAvatar(
+                                  backgroundColor: const Color(0xFF021036),
+                                  child: Text(_initials(name),
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                ),
+                                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: Text(phone),
+                                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                                onTap: () => Navigator.pop(context, {
+                                  'id': d.id,
+                                  'name': name,
+                                  'phone': phone,
+                                }),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
+
+    if (picked != null) {
+      setState(() {
+        _selectedCustomerId = picked['id'] as String?;
+        _selectedCustomerName = picked['name'] as String?;
+        _selectedCustomerPhone = picked['phone'] as String?;
+      });
+    }
   }
+
+
   Future<void> _pickImage() async {
     final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
     if (image != null) {
@@ -1209,19 +1279,62 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                               ],
                             ),
                           ),
-                          Row(
-                            children: [
-                              ElevatedButton(
-                                onPressed: _selectCustomer,
-                                child: const Text("Select Customer"),
-                              ),
-                              const SizedBox(width: 10),
-                              if (_selectedCustomerName != null)
-                                Text(
-                                  "Selected: $_selectedCustomerName",
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
+                          (_selectedCustomerId == null)
+                              ? OutlinedButton.icon(
+                            onPressed: _selectCustomer,
+                            icon: const Icon(Icons.person_search),
+                            label: const Text("Select Customer"),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFF021036), width: 1.5),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                          )
+                              : Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFF021036), width: 1.2),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: const Color(0xFF021036),
+                                  child: Text(
+                                    _initials(_selectedCustomerName ?? ''),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                  ),
                                 ),
-                            ],
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(_selectedCustomerName ?? '-', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                      const SizedBox(height: 2),
+                                      Text(_selectedCustomerPhone ?? '-', style: const TextStyle(color: Colors.black87)),
+                                    ],
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed: _selectCustomer,
+                                  child: const Text('Change'),
+                                ),
+                                IconButton(
+                                  tooltip: 'Clear',
+                                  onPressed: () {
+                                    setState(() {
+                                      _selectedCustomerId = null;
+                                      _selectedCustomerName = null;
+                                      _selectedCustomerPhone = null;
+                                    });
+                                  },
+                                  icon: const Icon(Icons.close_rounded, color: Colors.red),
+                                ),
+                              ],
+                            ),
                           ),
                           SizedBox(height:20),
                           Text(

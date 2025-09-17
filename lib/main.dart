@@ -31,7 +31,7 @@ class _MyAppState extends State<MyApp> {
   final List<Widget> _pages = [
     // Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
-    AddCustomerPage(),
+    CRMCustomerListPage(),
     ScheduleDashboard(),
     IVDashboardPage(),
     Center(child: Text("Invoice Page")),
