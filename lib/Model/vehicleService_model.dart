@@ -5,7 +5,7 @@ class VehicleService {
   final String partId;
   final int quantity;
   final double unitPrice;
-  final double lineTotal;
+  final double grandTotal;
   final String? sparePartDocId;
   final int? stockAtService;
 
@@ -14,7 +14,7 @@ class VehicleService {
     required this.partId,
     required this.quantity,
     required this.unitPrice,
-    required this.lineTotal,
+    required this.grandTotal,
     this.sparePartDocId,
     this.stockAtService,
   });
@@ -24,7 +24,7 @@ class VehicleService {
     'partId': partId,
     'quantity': quantity,
     'unitPrice': unitPrice,
-    'lineTotal': lineTotal,
+    'grandTotal': grandTotal,
     'sparePartDocId': sparePartDocId,
     'stockAtService': stockAtService,
   };
@@ -38,9 +38,9 @@ class VehicleService {
     unitPrice: (m['unitPrice'] ?? 0.0) is num
         ? (m['unitPrice'] as num).toDouble()
         : double.tryParse(m['unitPrice'].toString()) ?? 0.0,
-    lineTotal: (m['lineTotal'] ?? 0.0) is num
-        ? (m['lineTotal'] as num).toDouble()
-        : double.tryParse(m['lineTotal'].toString()) ?? 0.0,
+    grandTotal: (m['grandTotal'] ?? 0.0) is num
+        ? (m['grandTotal'] as num).toDouble()
+        : double.tryParse(m['grandTotal'].toString()) ?? 0.0,
     sparePartDocId: m['sparePartDocId'],
     stockAtService: m['stockAtService'],
   );
@@ -59,6 +59,7 @@ class Service {
   final double taxRate;
   final double taxAmount;
   final double grandTotal;
+  final int nextService;
 
   final String? attachmentUrl; // set by controller if you pass a file
 
@@ -74,6 +75,7 @@ class Service {
     required this.taxAmount,
     required this.grandTotal,
     required this.mechanical,
+    required this.nextService,
     this.attachmentUrl,
   });
 
@@ -90,7 +92,8 @@ class Service {
     'grandTotal': grandTotal,
     'attachmentUrl': attachmentUrl,
     'createdAt': FieldValue.serverTimestamp(),
-    'updatedAt': FieldValue.serverTimestamp(),
+    'nextService':nextService,
+    'mechanical':mechanical,
   };
 
   Service copyWith({
@@ -108,7 +111,8 @@ class Service {
       taxAmount: taxAmount,
       grandTotal: grandTotal,
       attachmentUrl: attachmentUrl ?? this.attachmentUrl,
-      mechanical: mechanical
+      mechanical: mechanical,
+      nextService: nextService,
     );
   }
 }

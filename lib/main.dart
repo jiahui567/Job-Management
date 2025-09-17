@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/cms/add_customer.dart';
 import 'View/cms/cus_list.dart';
 import 'View/inventory/add_new_part.dart';
+import 'View/schedule/scheduleDashboard.dart';
 import 'View/vehicle/vehicle_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -31,7 +32,7 @@ class _MyAppState extends State<MyApp> {
     // Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
     CRMCustomerListPage(),
-    Center(child: Text("Schedule Page")),
+    ScheduleDashboard(),
     IVDashboardPage(),
     Center(child: Text("Invoice Page")),
     LoginPage(),
