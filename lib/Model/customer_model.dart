@@ -26,7 +26,6 @@ class Customer {
       'email': email,
       'gender': gender,
       'createdAt': createdAt ?? FieldValue.serverTimestamp(),
-      'nameLower': nameLower,
     };
   }
 
@@ -39,7 +38,6 @@ class Customer {
       email: (data['email'] ?? '').toString(),
       gender: (data['gender'] ?? '').toString(),
       createdAt: data['createdAt'] as Timestamp?,
-      nameLower: (data['nameLower'] ?? '').toString(),
     );
   }
 }

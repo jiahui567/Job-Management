@@ -37,10 +37,10 @@ class CRMCustomerListPage extends StatefulWidget {
   State<CRMCustomerListPage> createState() => _CRMCustomerListPageState();
 }
 
-enum _SortMode { original, ascAZ, descZA } // recent first, A→Z, Z→A
+enum _SortMode { original, ascAZ, descZA }
 
 class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
-  final _controller = CustomerController();
+  final _customerController = CustomerController();
   final _searchCtrl = TextEditingController();
 
   _SortMode _sortMode = _SortMode.original;
@@ -61,10 +61,6 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = GoogleFonts.urbanistTextTheme(
-      Theme.of(context).textTheme,
-    );
-
     return GestureDetector(
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       child: Scaffold(
@@ -100,7 +96,7 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
         body: SafeArea(
           child: Column(
             children: [
-              // ── Controls row: Search + All + Sort
+              /// Controls row: Search + All + Sort
               Container(
                 width: double.infinity,
                 color: AppColors.culturedWhite2,
@@ -110,7 +106,7 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
                 ),
                 child: Row(
                   children: [
-                    // Always-visible search with magnifier inside
+                    /// Search
                     Expanded(
                       child: TextField(
                         controller: _searchCtrl,
@@ -152,17 +148,20 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
 
                     const SizedBox(width: 8),
 
-                    // Alphabet filter (All / A-Z) — tight popup like Gender field
+                    /// Alphabet filter
                     _PopupSelectField<String>(
                       valueText: _alpha,
                       hintText: 'All',
                       items: const ['All', ..._AZ.az],
+                      visibleItemCount: 8,
+                      // show ~8 items; scroll for the rest
+                      itemHeight: 40,
                       onSelected: (v) => setState(() => _alpha = v),
                     ),
 
                     const SizedBox(width: 8),
 
-                    // Sort (Ascending / Descending) — tight popup like Gender field
+                    /// Sort
                     _PopupSelectField<String>(
                       valueText: _sortMode == _SortMode.ascAZ
                           ? 'Ascending'
@@ -171,6 +170,8 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
                           : 'Sort',
                       hintText: 'Sort',
                       items: const ['Ascending', 'Descending'],
+                      visibleItemCount: 6,
+                      itemHeight: 40,
                       onSelected: _pickSort,
                     ),
                   ],
@@ -179,15 +180,15 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
 
               const SizedBox(height: 8),
 
-              // ── Data area
+              /// Data area
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                   child: StreamBuilder<List<Customer>>(
-                    stream: _controller.customersTyped(
+                    stream: _customerController.customersTyped(
                       search: '',
                       sort:
-                          CustomerSort.createdAtDesc, // baseline (recent first)
+                          CustomerSort.createdAtDesc,
                     ),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
@@ -199,7 +200,7 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
 
                       final base = snapshot.data ?? [];
 
-                      // Filters
+                      /// Filters
                       final q = _searchCtrl.text.trim().toLowerCase();
                       final alpha = _alpha;
 
@@ -214,21 +215,21 @@ class _CRMCustomerListPageState extends State<CRMCustomerListPage> {
                         return matchSearch && matchAlpha;
                       }).toList();
 
-                      // Sort
+                      /// Sort
                       switch (_sortMode) {
-                        case _SortMode.ascAZ:
+                        case _SortMode.ascAZ: /// A→Z
                           filtered.sort(
                             (a, b) => a.name.toLowerCase().compareTo(
                               b.name.toLowerCase(),
                             ),
-                          ); // A→Z
+                          );
                           break;
-                        case _SortMode.descZA:
+                        case _SortMode.descZA: /// Z→A
                           filtered.sort(
                             (a, b) => b.name.toLowerCase().compareTo(
                               a.name.toLowerCase(),
                             ),
-                          ); // Z→A
+                          );
                           break;
                         case _SortMode.original:
                           filtered.sort(
@@ -312,6 +313,8 @@ class _PopupSelectField<T> extends StatelessWidget {
     required this.items,
     required this.onSelected,
     this.menuColor = AppColors.culturedWhite1,
+    this.visibleItemCount = 8, // how many rows to show at once
+    this.itemHeight = 40.0, // height of each row
   });
 
   final String valueText; // what to display (or hintText)
@@ -319,6 +322,9 @@ class _PopupSelectField<T> extends StatelessWidget {
   final List<T> items; // values to show in menu
   final void Function(T) onSelected;
   final Color menuColor;
+
+  final int visibleItemCount;
+  final double itemHeight;
 
   InputDecoration _pillDecoration() => InputDecoration(
     isDense: true,
@@ -360,19 +366,32 @@ class _PopupSelectField<T> extends StatelessWidget {
       ),
     );
 
+    // Cap menu height to show only [visibleItemCount] rows (scrollable beyond)
+    final double maxMenuHeight = math.min(
+      MediaQuery.of(context).size.height * 0.6, // never exceed 60% of screen
+      visibleItemCount * itemHeight + 16, // + a little padding
+    );
+
     return IntrinsicWidth(
       child: PopupMenuButton<T>(
         offset: const Offset(0, 48),
-        // open below the 48-ish field height
+        // open below the ~48 field height
         color: menuColor,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        constraints: const BoxConstraints(
+        constraints: BoxConstraints(
           minWidth: 120,
           maxWidth: 160, // tight width
+          maxHeight: maxMenuHeight, // <-- key line for shorter list
         ),
         onSelected: onSelected,
         itemBuilder: (_) => items
-            .map((e) => PopupMenuItem<T>(value: e, child: Text('$e')))
+            .map(
+              (e) => PopupMenuItem<T>(
+                value: e,
+                height: itemHeight, // tighter rows
+                child: Text('$e'),
+              ),
+            )
             .toList(),
         child: field,
       ),
