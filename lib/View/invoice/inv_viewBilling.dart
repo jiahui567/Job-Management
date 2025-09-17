@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:path/path.dart' as path;
+import 'package:mime/mime.dart';
 
 import '../../Controller/billing_controller.dart';
 import '../../Model/billing_model.dart';
@@ -70,33 +75,12 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
   }
 
   void _applyFilters() {
-    final filtered = _billingWithStatusList.where((bws) {
-      final billing = bws.billing;
-
-      // Search filter - now includes customer name and plate
-      final searchQuery = _searchController.text.trim().toLowerCase();
-      final matchesSearch = searchQuery.isEmpty ||
-          billing.invoiceID.toLowerCase().contains(searchQuery) ||
-          bws.customerName.toLowerCase().contains(searchQuery) ||
-          bws.plateNumber.toLowerCase().contains(searchQuery);
-
-      // Payment method filter - handle null paymentMethod
-      final paymentMethodFilter = _paymentMethodFilter;
-      final billingPaymentMethod = billing.paymentMethod ?? '';
-      final matchesPaymentMethod = paymentMethodFilter == null ||
-          paymentMethodFilter == 'Payment Method' ||
-          billingPaymentMethod.toLowerCase() == paymentMethodFilter.toLowerCase();
-
-      // Date filter
-      final selectedDate = _selectedDate;
-      final matchesDate = selectedDate == null ||
-          (billing.paymentDate != null &&
-              billing.paymentDate!.year == selectedDate.year &&
-              billing.paymentDate!.month == selectedDate.month &&
-              billing.paymentDate!.day == selectedDate.day);
-
-      return matchesSearch && matchesPaymentMethod && matchesDate;
-    }).toList();
+    final filtered = _billingService.filterAndSortBillingsWithStatus(
+      billingsWithStatus: _billingWithStatusList,
+      searchQuery: _searchController.text.trim(),
+      paymentMethodFilter: _paymentMethodFilter,
+      selectedDate: _selectedDate,
+    );
 
     setState(() {
       _filteredBillingWithStatusList = filtered;
@@ -217,7 +201,11 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
     showDialog(
       context: context,
       builder: (BuildContext context) {
-        return UpdateBillingDialog(billingWithStatus: billingWithStatus);
+        return UpdateBillingDialog(billingWithStatus: billingWithStatus,
+        onPaymentUpdated: (){
+          _loadBillingsWithStatus();
+          },
+        );
       },
     );
   }
@@ -266,6 +254,8 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
           child: Column(
             mainAxisSize: MainAxisSize.max,
             children: [
+
+
               // Search and filter section
               Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 16, 0),
@@ -280,6 +270,7 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+
                         // Search field
                         Container(
                           decoration: BoxDecoration(
@@ -295,7 +286,7 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                           child: TextFormField(
                             controller: _searchController,
                             decoration: InputDecoration(
-                              hintText: 'Search by Invoice ID, Customer, or Plate',
+                              hintText: 'Search by Contact, Name, or Plate',
                               hintStyle: const TextStyle(
                                 color: Color(0xFF08415A),
                               ),
@@ -315,7 +306,14 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                               ),
                               filled: true,
                               fillColor: Colors.white,
-                              suffixIcon: const Icon(Icons.search),
+                              suffixIcon: _searchController.text.isNotEmpty
+                                  ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                },
+                              )
+                                  : const Icon(Icons.search),
                             ),
                             style: const TextStyle(color: Color(0xFF0A4B5E)),
                           ),
@@ -367,10 +365,10 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                                       });
                                     }
                                   },
-                                  icon: const Icon(
-                                    Icons.calendar_today,
-                                    size: 16,
-                                    color: Color(0xFF0A4B5E),
+                                  icon: Icon(
+                                    _selectedDate != null ? Icons.event : Icons.calendar_today,
+                                    size: 15,
+                                    color: const Color(0xFF0A4B5E),
                                   ),
                                   label: Text(
                                     _selectedDate != null
@@ -379,16 +377,21 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                                     style: const TextStyle(
                                       color: Color(0xFF0A4B5E),
                                       fontWeight: FontWeight.w600,
+                                      fontSize: 15,
                                     ),
                                   ),
                                   style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.white,
-                                    padding: const EdgeInsets.all(5),
-                                    minimumSize: const Size(0, 50),
+                                    backgroundColor: _selectedDate != null
+                                        ? const Color(0xFFE3F2FD)
+                                        : Colors.white,
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                    minimumSize: const Size(80, 50),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(8),
-                                      side: const BorderSide(
-                                        color: Color(0xFFE0E3E7),
+                                      side: BorderSide(
+                                        color: _selectedDate != null
+                                            ? const Color(0xFF0A4B5E)
+                                            : const Color(0xFFE0E3E7),
                                         width: 1,
                                       ),
                                     ),
@@ -398,57 +401,75 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                               ),
                             ),
 
+                            // Clear date filter if date is selected
+                            if (_selectedDate != null) ...[
+                              const SizedBox(width: 4),
+                              IconButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _selectedDate = null;
+                                    _applyFilters();
+                                  });
+                                },
+                                icon: const Icon(Icons.clear, size: 18),
+                                color: Colors.red,
+                                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                padding: EdgeInsets.zero,
+                              ),
+                            ],
                             const SizedBox(width: 8),
 
                             // Payment Method filter dropdown
-                            Expanded(
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      blurRadius: 4,
-                                      color: Color(0x33000000),
-                                      offset: Offset(0, 2),
+                            Container(
+                              decoration: BoxDecoration(
+                                boxShadow: const [
+                                  BoxShadow(
+                                    blurRadius: 4,
+                                    color: Color(0x33000000),
+                                    offset: Offset(0, 2),
+                                  ),
+                                ],
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                                  decoration: BoxDecoration(
+                                    color: _paymentMethodFilter != 'Payment Method'
+                                        ? const Color(0xFFE3F2FD)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: _paymentMethodFilter != 'Payment Method'
+                                          ? const Color(0xFF0A4B5E)
+                                          : const Color(0xFFE0E3E7),
+                                      width: 1,
                                     ),
-                                  ],
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(
-                                        color: const Color(0xFFE0E3E7),
-                                        width: 1,
-                                      ),
+                                  ),
+                                  child: DropdownButton<String>(
+                                    value: _paymentMethodFilter,
+                                    icon: const Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      color: Color(0xFF0A4B5E),
+                                      size: 20,
                                     ),
-                                    child: DropdownButton<String>(
-                                      value: _paymentMethodFilter,
-                                      icon: const Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        color: Color(0xFF0A4B5E),
-                                        size: 20,
-                                      ),
-                                      elevation: 2,
-                                      style: const TextStyle(
-                                        color: Color(0xFF0A4B5E),
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                      onChanged: (String? newValue) {
-                                        setState(() {
-                                          _paymentMethodFilter = newValue;
-                                          _applyFilters();
-                                        });
-                                      },
-                                      items: _paymentMethodOptions.map<DropdownMenuItem<String>>((String value) {
-                                        return DropdownMenuItem<String>(
-                                          value: value,
-                                          child: Text(value),
-                                        );
-                                      }).toList(),
+                                    elevation: 2,
+                                    style: const TextStyle(
+                                      color: Color(0xFF0A4B5E),
+                                      fontWeight: FontWeight.w600,
                                     ),
+                                    onChanged: (String? newValue) {
+                                      setState(() {
+                                        _paymentMethodFilter = newValue;
+                                        _applyFilters();
+                                      });
+                                    },
+                                    items: _paymentMethodOptions.map<DropdownMenuItem<String>>((String value) {
+                                      return DropdownMenuItem<String>(
+                                        value: value,
+                                        child: Text(value),
+                                      );
+                                    }).toList(),
                                   ),
                                 ),
                               ),
@@ -493,9 +514,50 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                             ],
                           ),
                         ),
+
+
                         // Billing items
                         Column(
                           children: [
+
+                            // Results count and clear filters
+                            if (_searchController.text.isNotEmpty ||
+                                _paymentMethodFilter != 'Payment Method' ||
+                                _selectedDate != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 16),
+                                child: Row(
+                                  children: [
+                                    Text(
+                                      'Showing ${_filteredBillingWithStatusList.length} of ${_billingWithStatusList.length} records',
+                                      style: TextStyle(
+                                        color: Colors.grey[600],
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    TextButton(
+                                      onPressed: () {
+                                        setState(() {
+                                          _searchController.clear();
+                                          _paymentMethodFilter = 'Payment Method';
+                                          _selectedDate = null;
+                                          _applyFilters();
+                                        });
+                                      },
+                                      child: const Text(
+                                        'Clear All',
+                                        style: TextStyle(
+                                          color: Color(0xFF0A4B5E),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+
                             _filteredBillingWithStatusList.isEmpty
                                 ? Padding(
                               padding: const EdgeInsets.symmetric(vertical: 20),
@@ -503,8 +565,9 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                                 'No billing records found.',
                                 style: TextStyle(
                                   color: Colors.grey[600],
-                                  fontSize: 14,
+                                  fontSize: 16,
                                   fontStyle: FontStyle.italic,
+                                  fontWeight: FontWeight.w500
                                 ),
                               ),
                             )
@@ -716,8 +779,13 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
 // Dialog for updating billing records (for PENDING status)
 class UpdateBillingDialog extends StatefulWidget {
   final BillingWithStatus billingWithStatus;
+  final VoidCallback onPaymentUpdated;
 
-  const UpdateBillingDialog({Key? key, required this.billingWithStatus}) : super(key: key);
+  const UpdateBillingDialog({
+    Key? key,
+    required this.billingWithStatus,
+    required this.onPaymentUpdated
+  }) : super(key: key);
 
   @override
   _UpdateBillingDialogState createState() => _UpdateBillingDialogState();
@@ -741,48 +809,199 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
       setState(() {
         _paymentProofImage = image;
       });
+      setState(() {
+        _imageSizeFactor = 1.0;
+      });
     } catch (e) {
       print('Error picking image: $e');
     }
   }
 
+  //////////////////////////////////////////////////Add Image
+
+  // Read bytes from file
+  Future<Uint8List> _readBytes(File file) async {
+    try {
+      return await file.readAsBytes();
+    } catch (e) {
+      print('Error reading file bytes: $e');
+      throw Exception('Failed to read image file');
+    }
+  }
+
+// Convert image to base64 instead of uploading to Firebase Storage
+  Future<Map<String, String>?> _convertImageToBase64() async {
+    if (_paymentProofImage == null) return null;
+
+    try {
+      final File imageFile = File(_paymentProofImage!.path);
+
+      // Check if file exists
+      if (!await imageFile.exists()) {
+        throw Exception('Image file not found: ${imageFile.path}');
+      }
+
+      // Read bytes from file
+      final Uint8List bytes = await _readBytes(imageFile);
+
+      // Check file size (Firestore has 1 MiB limit, base64 adds ~33% overhead)
+      if (bytes.lengthInBytes > 700 * 1024) {
+        throw Exception('Image too large for Firestore document (~>700KB). Please use a smaller image.');
+      }
+
+      // Get MIME type
+      final String? mimeType = lookupMimeType(_paymentProofImage!.path, headerBytes: bytes);
+
+      // Encode to base64
+      final String base64String = base64Encode(bytes);
+
+      return {
+        'base64': base64String,
+        'mimeType': mimeType ?? 'image/jpeg',
+        'fileName': path.basename(_paymentProofImage!.path),
+      };
+
+    } catch (e) {
+      print('Error converting image to base64: $e');
+      rethrow;
+    }
+  }
+
   Future<void> _updateBilling() async {
-    if (_paymentProofImage == null || _selectedPaymentMethod == null) {
+    // Validate required fields
+    if (_selectedPaymentMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment proof and payment method are required')),
+        const SnackBar(
+          content: Text('Please select a payment method'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
 
-    try {
-      // Update billing record in Firestore
-      await FirebaseFirestore.instance
-          .collection('billings')
-          .doc(widget.billingWithStatus.billing.id)
-          .update({
-        'paymentMethod': _selectedPaymentMethod,
-        'paymentDate': DateTime.now(),
-        'notes': _notesController.text,
-      });
+    if (_paymentProofImage == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please upload payment proof'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
-      // Update invoice status to paid
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(),
+                SizedBox(height: 16),
+                Text('Updating payment...'),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    try {
+      // Get the billing document ID
+      final billingId = widget.billingWithStatus.billing.id;
+      final invoiceId = widget.billingWithStatus.billing.invoiceID;
+
+      // Convert image to base64 instead of uploading to storage
+      Map<String, String>? imageData = await _convertImageToBase64();
+
+      if (imageData == null) {
+        // Close loading dialog
+        Navigator.of(context).pop();
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Failed to process payment proof. Please try again.'),
+            backgroundColor: Colors.red,
+            duration: Duration(seconds: 3),
+          ),
+        );
+        return;
+      }
+
+      // Prepare the update data for billing
+      Map<String, dynamic> billingUpdateData = {
+        'paymentMethod': _selectedPaymentMethod,
+        'paymentDate': Timestamp.fromDate(DateTime.now()),
+        'status': 'paid',
+        'paymentImg': imageData['base64'],
+      };
+
+      // Add notes if provided
+      if (_notesController.text.isNotEmpty) {
+        billingUpdateData['billingNotes'] = _notesController.text;
+      }
+
+      // Update billing record
+      await FirebaseFirestore.instance
+          .collection('billing')
+          .doc(billingId)
+          .update(billingUpdateData);
+
+      // Update invoice status to 'paid'
       await FirebaseFirestore.instance
           .collection('invoices')
-          .doc(widget.billingWithStatus.billing.invoiceID)
+          .doc(invoiceId)
           .update({
         'status': 'paid',
+        'lastUpdated': Timestamp.fromDate(DateTime.now()),
       });
 
-      // TODO: Upload payment proof image to storage and update the reference
+      widget.onPaymentUpdated();
+
+      // Close loading dialog
+      Navigator.of(context).pop();
+
+      // Show success message
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Payment updated successfully!'),
+          backgroundColor: Colors.green,
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      // Close the update dialog
+      Navigator.of(context).pop();
+
+    } catch (e) {
+      // Close loading dialog if still open
+      Navigator.of(context).pop();
+
+      // Show detailed error message
+      String errorMessage = 'Error updating payment';
+      if (e is FirebaseException) {
+        errorMessage = 'Firebase Error: ${e.code} - ${e.message}';
+      } else {
+        errorMessage = 'Error: ${e.toString()}';
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Payment updated successfully')),
+        SnackBar(
+          content: Text(errorMessage),
+          backgroundColor: Colors.red,
+          duration: const Duration(seconds: 3),
+        ),
       );
-      Navigator.of(context).pop();
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error updating payment: $e')),
-      );
+
+      print('Error updating billing: $e');
     }
   }
 
@@ -815,32 +1034,75 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              GestureDetector(
-                onTap: _pickImage,
-                child: Container(
-                  width: double.infinity,
-                  height: 150,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: _paymentProofImage != null
-                      ? Image.file(File(_paymentProofImage!.path), fit: BoxFit.cover)
-                      : const Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.cloud_upload, size: 40, color: Color(0xFF0A4B5E)),
-                      SizedBox(height: 8),
-                      Text('Tap to upload image',
-                        style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0A4B5E),
+
+              Column(
+                children: [
+                  GestureDetector(
+                    onTap: _pickImage,
+                    child: Container(
+                      width: double.infinity,
+                      height: 150,
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey),
+                        borderRadius: BorderRadius.circular(8),
                       ),
+                      child: _paymentProofImage != null
+                          ? Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(_paymentProofImage!.path),
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                            ),
+                          ),
+                          // View full image button
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: GestureDetector(
+                              onTap: () {
+                                _showFullImage(context);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(6),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: const Icon(
+                                  Icons.fullscreen,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                          : const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.cloud_upload,
+                              size: 40,
+                              color: Color(0xFF0A4B5E)
+                          ),
+                          SizedBox(height: 8),
+                          Text('Tap to upload image',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF0A4B5E),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+
+                ],
               ),
               const SizedBox(height: 20),
 
@@ -988,6 +1250,149 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
       ),
     );
   }
+
+  double _imageSizeFactor = 1.0;
+
+  void _showFullImage(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return Dialog(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Image.file(File(_paymentProofImage!.path)),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Close'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+
+}
+
+// Helper method to display base64 image (for the view dialog)
+Widget buildBase64Image(String base64String, {
+  BoxFit fit = BoxFit.cover,
+  double? width,
+  double? height,
+}) {
+  try {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Image.memory(
+        base64Decode(base64String),
+        fit: fit,
+        width: width,
+        height: height,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            color: Colors.grey[200],
+            child: const Center(
+              child: Icon(
+                Icons.error_outline,
+                color: Colors.red,
+                size: 40,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  } catch (e) {
+    return Container(
+      color: Colors.grey[200],
+      child: const Center(
+        child: Icon(
+          Icons.error_outline,
+          color: Colors.red,
+          size: 40,
+        ),
+      ),
+    );
+  }
+}
+
+void _showFullBase64Image(BuildContext context, String base64String) {
+  showDialog(
+    context: context,
+    builder: (BuildContext context) {
+      return Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(20),
+        child: Container(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.of(context).size.width * 0.9,
+            maxHeight: MediaQuery.of(context).size.height * 0.8,
+          ),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Payment Proof',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: InteractiveViewer(
+                  panEnabled: true,
+                  boundaryMargin: const EdgeInsets.all(20),
+                  minScale: 0.5,
+                  maxScale: 4.0,
+                  child: Center(
+                    child: buildBase64Image(
+                      base64String,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 // Dialog for viewing billing details (for PAID status)
@@ -1001,6 +1406,7 @@ class BillingInfoDialog extends StatelessWidget {
     final billing = billingWithStatus.billing;
 
     return Dialog(
+
       insetPadding: const EdgeInsets.all(20),
       child: SingleChildScrollView(
         child: Padding(
@@ -1053,7 +1459,9 @@ class BillingInfoDialog extends StatelessWidget {
                   color: Color(0xFF0A4B5E),
                 ),
               ),
+
               const SizedBox(height: 12),
+
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
@@ -1106,16 +1514,81 @@ class BillingInfoDialog extends StatelessWidget {
               ),
               const SizedBox(height: 20),
 
-              // // Notes (if any)
-              // if (billing.notes != null && billing.notes!.isNotEmpty) ...[
-              //   const Text(
-              //     'Notes:',
-              //     style: TextStyle(fontWeight: FontWeight.bold),
-              //   ),
-              //   const SizedBox(height: 8),
-              //   Text(billing.notes!),
-              //   const SizedBox(height: 20),
-              // ],
+              // Payment Proof (if available) - ADD THIS SECTION
+              if (billing.paymentImg != null && billing.paymentImg!.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                const Text(
+                  'Payment Proof',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF0A4B5E),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  height: 200,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Stack(
+                    children: [
+                      // Base64 image with proper styling
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: buildBase64Image(
+                          billing.paymentImg!,
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                        ),
+                      ),
+                      // View full image button
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: GestureDetector(
+                          onTap: () {
+                            _showFullBase64Image(context, billing.paymentImg!);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: Colors.black54,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: const Icon(
+                              Icons.fullscreen,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+              ],
+
+              // Notes (if any)
+              if (billing.billingNotes != null && billing.billingNotes!.isNotEmpty) ...[
+                const Text(
+                  'Notes:',
+                  style: TextStyle(fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(billing.billingNotes!,
+                    style: TextStyle(
+                      fontSize: 18,
+                    ),
+                ),
+                const SizedBox(height: 20),
+              ],
 
               // Close Button
               SizedBox(

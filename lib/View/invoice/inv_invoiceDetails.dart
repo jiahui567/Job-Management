@@ -501,7 +501,7 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                               const SizedBox(height: 16),
                               _buildSummaryRow('Subtotal', 'RM ${calculateSubtotal(services).toStringAsFixed(2)}'),
                               const SizedBox(height: 12),
-                              _buildSummaryRow('Tax', 'RM ${calculateTaxAmount(services).toStringAsFixed(2)}'),
+                              _buildSummaryRow('Tax (6%)', 'RM ${calculateTaxAmount(services).toStringAsFixed(2)}'),
                               const Divider(thickness: 2, color: Color(0xFF0A4D68)),
                               const SizedBox(height: 12),
                               Row(
@@ -535,7 +535,7 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
 
                       ElevatedButton(
                         onPressed: () {
-                          // Download functionality
+                            Navigator.of(context).pop();
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF0A4D68),
@@ -545,7 +545,7 @@ class _INVInvDetailsWidgetState extends State<INVInvDetailsWidget> {
                             borderRadius: BorderRadius.circular(22),
                           ),
                         ),
-                        child: const Text('Download'),
+                        child: const Text('BACK'),
                       ),
                     ],
                   ),

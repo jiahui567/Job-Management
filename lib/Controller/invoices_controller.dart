@@ -127,12 +127,12 @@ class InvoiceService {
 
         final customerName = (customer['name'] ?? '').toString().toLowerCase();
         final plateNumber = (vehicle['plateNumber'] ?? '').toString().toLowerCase();
-        final invoiceNumber = (invoice['invoiceNumber'] ?? invoiceId).toString().toLowerCase();
+        final customerPhone = (customer['phone'] ?? '').toString().toLowerCase();
         final query = searchQuery.toLowerCase();
 
         return customerName.contains(query) ||
             plateNumber.contains(query) ||
-            invoiceNumber.contains(query) ||
+            customerPhone.contains(query) ||
             invoiceId.toLowerCase().contains(query);
       }).toList();
     }

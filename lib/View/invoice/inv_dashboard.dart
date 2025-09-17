@@ -25,18 +25,13 @@ class INVDashboardWidget extends StatefulWidget {
   State<INVDashboardWidget> createState() => _INVDashboardWidgetState();
 }
 
-class _INVDashboardWidgetState extends State<INVDashboardWidget> {
+class _INVDashboardWidgetState extends State<INVDashboardWidget> with WidgetsBindingObserver{
   final InvoiceService _invoiceService = InvoiceService();
   List <Invoice> _recentInvoices = [];
 
   Map<String, dynamic> _dashboardStats = {};
   bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadDashboardData();
-  }
+  late FocusNode _focusNode;
 
   Future<void> _loadDashboardData() async {
     setState(() {
@@ -57,6 +52,33 @@ class _INVDashboardWidgetState extends State<INVDashboardWidget> {
         _isLoading = false;
       });
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _focusNode = FocusNode();
+    _loadDashboardData();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _loadDashboardData();
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _loadDashboardData();
   }
 
   Color _getStatusColor(String status) {
@@ -301,7 +323,7 @@ class _INVDashboardWidgetState extends State<INVDashboardWidget> {
                       ),
                     ),
 
-                    // Total Overdue container
+                    // Total Pending container
                     Container(
                       width: MediaQuery.sizeOf(context).width * 0.44,
                       height: 110,
@@ -413,11 +435,14 @@ class _INVDashboardWidgetState extends State<INVDashboardWidget> {
                                   ),
                                   const SizedBox(height: 10),
                                   ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.push(
+                                    onPressed: () async {
+                                      final result = await Navigator.push(
                                         context,
                                         MaterialPageRoute(builder: (context) => const INVViewInvWidget()),
                                       );
+                                      if (result == true) {
+                                        _loadDashboardData();
+                                      }
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFFF5F5F5),
@@ -479,11 +504,14 @@ class _INVDashboardWidgetState extends State<INVDashboardWidget> {
                                   ),
                                   const SizedBox(height: 10),
                                   ElevatedButton(
-                                    onPressed: () {
-                                      Navigator.push(
+                                    onPressed: () async {
+                                      final result = await Navigator.push(
                                         context,
                                         MaterialPageRoute(builder: (context) => const INVViewBillingWidget()),
                                       );
+                                      if (result == true) {
+                                        _loadDashboardData();
+                                      }
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: const Color(0xFFF5F5F5),
@@ -607,12 +635,15 @@ class _INVDashboardWidgetState extends State<INVDashboardWidget> {
                                       : null;
 
                                   return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
+                                    onTap: () async {
+                                      final result = await Navigator.push(
                                         context,
                                         MaterialPageRoute(builder: (context) => INVInvDetailsWidget(invoiceId: invoiceId),
                                         ),
                                       );
+                                      if (result == true) {
+                                        _loadDashboardData();
+                                      }
                                     },
                                     child: Container(
                                       width: double.infinity,

@@ -66,8 +66,8 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
             color: Colors.white,
             size: 24,
           ),
-          onPressed: () {
-            Navigator.of(context).pop();
+          onPressed: () async{
+            Navigator.of(context).pop(true);
           },
         ),
         title: Text(
@@ -117,7 +117,7 @@ class _INVViewInvWidgetState extends State<INVViewInvWidget> {
                           child: TextFormField(
                             controller: _searchController,
                             decoration: InputDecoration(
-                              hintText: 'Search by Customer, Job ID, or Plate',
+                              hintText: 'Search by Name, Contact, or Plate',
                               hintStyle: const TextStyle(
                                 color: Color(0xFF08415A),
                               ),

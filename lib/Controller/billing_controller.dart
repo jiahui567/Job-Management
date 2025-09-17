@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../Model/billing_model.dart';
+import '../View/invoice/inv_viewBilling.dart';
 
 class BillingService {
 
@@ -18,36 +19,41 @@ class BillingService {
     );
   }
 
-  // Filter and sort billings
-  List<Billing> filterAndSortBillings({
-    required List<Billing> billings,
-    required String searchQuery,
+  List<BillingWithStatus> filterAndSortBillingsWithStatus({
+    required List<BillingWithStatus> billingsWithStatus,
+    String searchQuery = '',
     String? paymentMethodFilter,
     DateTime? selectedDate,
   }) {
-    List<Billing> filtered = billings;
+    List<BillingWithStatus> filtered = List.from(billingsWithStatus);
 
-    // Apply search filter
     if (searchQuery.isNotEmpty) {
-      filtered = filtered.where((billing) {
+      filtered = filtered.where((bws) {
         final query = searchQuery.toLowerCase();
-        return billing.invoiceID.toLowerCase().contains(query) ||
-            billing.paymentMethod.toLowerCase().contains(query);
+        final customerName = bws.customerName.toLowerCase();
+        final plateNumber = bws.plateNumber.toLowerCase();
+        final customerPhone = bws.customerPhone.toLowerCase();
+
+        return customerName.contains(query) ||
+            plateNumber.contains(query) ||
+            customerPhone.contains(query);
       }).toList();
     }
 
     // Apply payment method filter
     if (paymentMethodFilter != null && paymentMethodFilter != 'Payment Method') {
-      filtered = filtered.where((billing) {
-        return billing.paymentMethod.toLowerCase() ==
-            paymentMethodFilter.toLowerCase();
+      filtered = filtered.where((bws) {
+        final billingPaymentMethod = bws.billing.paymentMethod ?? '';
+        return billingPaymentMethod.toLowerCase() == paymentMethodFilter.toLowerCase();
       }).toList();
     }
 
     // Apply date filter
     if (selectedDate != null) {
-      filtered = filtered.where((billing) {
+      filtered = filtered.where((bws) {
+        final billing = bws.billing;
         if (billing.paymentDate == null) return false;
+
         return billing.paymentDate!.year == selectedDate.year &&
             billing.paymentDate!.month == selectedDate.month &&
             billing.paymentDate!.day == selectedDate.day;
