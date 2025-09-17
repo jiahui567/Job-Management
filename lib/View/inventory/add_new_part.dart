@@ -473,7 +473,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          value: value,
+          initialValue: value,
           validator: (v) {
             if (v == null) {
               final normalized = label.replaceAll('*', '').trim().toLowerCase();
@@ -689,7 +689,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
               controller: entry.partId,
               validator: (v) {
                 if (v == null || v.trim().isEmpty) return 'Part ID is required';
-                if (!RegExp('^[A-Za-z0-9\-_.]+\$').hasMatch(v.trim())) {
+                if (!RegExp(r'^[A-Za-z0-9\-_.]+$').hasMatch(v.trim())) {
                   return 'Use letters, numbers, hyphen or underscore';
                 }
                 return null;
@@ -808,6 +808,37 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         color: _urgency == value ? Colors.white : const Color(0xFF021036),
       ),
       onSelected: (_) => setState(() => _urgency = value),
+    );
+  }
+
+  Widget _summaryRow(String label, String value) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 2,
+          child: Text(
+            label,
+            style: GoogleFonts.urbanist(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF636F81),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 3,
+          child: Text(
+            value,
+            style: GoogleFonts.urbanist(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF021036),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
