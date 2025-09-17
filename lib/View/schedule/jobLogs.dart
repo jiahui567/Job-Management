@@ -6,6 +6,7 @@ import '../../Controller/mechanics_controller.dart';
 import '../../Model/jobs_model.dart';
 import '../../Model/mechanics_model.dart';
 import '../cms/cus_profile.dart';
+import '../invoice/inv_createInvoice.dart';
 import '../vehicle/vehicle_detail.dart';
 import 'colouring.dart';
 
@@ -612,11 +613,11 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                     if (jobStatus['text'] == 'Done')
                       GestureDetector(
                         onTap: () {
-                          // Navigator.of(context).push(
-                          //   MaterialPageRoute(
-                          //     builder: (context) => const INVCreateNewInvWidget(),
-                          //   ),
-                          // );
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => const INVCreateNewInvWidget(),
+                            ),
+                          );
                         },
                         child: Container(
                           width: 32,

@@ -3,6 +3,7 @@ import 'package:flutter_flow/View/cms/add_customer.dart';
 import 'View/cms/cus_list.dart';
 import 'View/inventory/add_new_part.dart';
 import 'View/invoice/inv_dashboard.dart';
+import 'View/schedule/scheduleDashboard.dart';
 import 'View/vehicle/vehicle_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -12,11 +13,10 @@ import 'login.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   runApp(const MyApp());
 }
+
 class MyApp extends StatefulWidget {
   const MyApp({super.key});
 
@@ -32,7 +32,7 @@ class _MyAppState extends State<MyApp> {
     // Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
     CRMCustomerListPage(),
-    Center(child: Text("Schedule Page")),
+    ScheduleDashboard(),
     Center(child: Text("Inventory Page")),
     INVDashboardWidget(),
     LoginPage(),
@@ -67,10 +67,7 @@ class _MyAppState extends State<MyApp> {
               icon: Icon(Icons.directions_car_outlined),
               label: "Vehicles",
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.people),
-              label: "CMS",
-            ),
+            BottomNavigationBarItem(icon: Icon(Icons.people), label: "CMS"),
             BottomNavigationBarItem(
               icon: Icon(Icons.schedule_outlined),
               label: "Schedule",
@@ -83,10 +80,7 @@ class _MyAppState extends State<MyApp> {
               icon: Icon(Icons.receipt_long_outlined),
               label: "Invoice",
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.settings),
-              label: "Login",
-            ),
+            BottomNavigationBarItem(icon: Icon(Icons.settings), label: "Login"),
           ],
         ),
       ),
