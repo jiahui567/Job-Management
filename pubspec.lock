@@ -312,8 +312,7 @@ packages:
       sha256: "180d1b1f691ece8dfd2354bb9bc6a0fad67c7077f1d9851ce374ae7d03b05ab7"
       url: "https://pub.dev"
     source: hosted
-
-    version: "3.10.18"
+    version: "3.10.19"
   firebase_ui_auth:
     dependency: "direct main"
     description:
@@ -346,7 +345,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.1"
-
   fixnum:
     dependency: transitive
     description:
@@ -433,10 +431,9 @@ packages:
     dependency: transitive
     description:
       name: flutter_plugin_android_lifecycle
-      sha256: b0694b7fb1689b0e6cc193b3f1fcac6423c4f93c74fb20b806c6b6f196db0c31
+      sha256: "6382ce712ff69b0f719640ce957559dde459e55ecd433c767e06d139ddf16cab"
       url: "https://pub.dev"
     source: hosted
-
     version: "2.0.29"
   flutter_svg:
     dependency: transitive
@@ -446,7 +443,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.2.1"
-
   flutter_test:
     dependency: "direct dev"
     description: flutter
@@ -469,7 +465,7 @@ packages:
     dependency: "direct main"
     description:
       name: google_fonts
-      sha256: ebc94ed30fd13cefd397cb1658b593f21571f014b7d1197eeb41fb95f05d899a
+      sha256: b1ac0fe2832c9cc95e5e88b57d627c5e68c223b9657f4b96e1487aa9098c7b82
       url: "https://pub.dev"
     source: hosted
     version: "6.2.1"
@@ -481,7 +477,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-
   http:
     dependency: transitive
     description:
