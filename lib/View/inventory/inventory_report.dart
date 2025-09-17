@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +11,8 @@ import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum InventoryReportType { stockLevel, restock, usage }
+
+enum ReportViewMode { table, cards }
 
 String _labelForType(InventoryReportType type) {
   switch (type) {
@@ -59,6 +62,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
   DateTime? _endDate;
   InventoryReportType _selectedType = InventoryReportType.stockLevel;
   String _selectedPartId = '__all';
+  ReportViewMode _viewMode = ReportViewMode.table;
 
   List<_SparePartReportData> _allParts = const [];
   List<_ReportEntry> _reportEntries = const [];
@@ -171,6 +175,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     if (value == null || value == _selectedType) return;
     setState(() => _selectedType = value);
     _applyFilters();
+  }
+
+  void _onViewModeChanged(ReportViewMode mode) {
+    if (mode == _viewMode) return;
+    setState(() => _viewMode = mode);
   }
 
   void _applyFilters({bool showFeedback = false}) {
@@ -333,7 +342,12 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       }
 
       status = await Permission.storage.request();
-      return status.isGranted || status.isLimited;
+      if (status.isGranted || status.isLimited) {
+        return true;
+      }
+
+      final manageStatus = await Permission.manageExternalStorage.request();
+      return manageStatus.isGranted;
     } catch (e, st) {
       debugPrint('Failed to request storage permission: $e\n$st');
       return false;
@@ -378,7 +392,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
 
     try {
       final savedPath = await FileSaver.instance.saveFile(
-        name: filename,
+        name: displayName,
         bytes: bytes,
         ext: 'csv',
         mimeType: MimeType.csv,
@@ -440,10 +454,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             valueBuilder: (entry) => cleanText(entry.partName),
           ),
           _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
-          ),
-          _ReportColumn(
             label: 'Category',
             valueBuilder: (entry) => cleanText(entry.category),
           ),
@@ -483,10 +493,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             valueBuilder: (entry) => cleanText(entry.partName),
           ),
           _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
-          ),
-          _ReportColumn(
             label: 'Quantity',
             valueBuilder: (entry) => cleanNumber(entry.quantity),
             isNumeric: true,
@@ -515,10 +521,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           _ReportColumn(
             label: 'Part Name',
             valueBuilder: (entry) => cleanText(entry.partName),
-          ),
-          _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
           ),
           _ReportColumn(
             label: 'Quantity',
@@ -622,6 +624,190 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     );
   }
 
+  Widget _buildViewModeSelector() {
+    return Wrap(
+      spacing: 8,
+      children: [
+        ChoiceChip(
+          label: const Text('Table view'),
+          selected: _viewMode == ReportViewMode.table,
+          onSelected: (_) => _onViewModeChanged(ReportViewMode.table),
+        ),
+        ChoiceChip(
+          label: const Text('Card view'),
+          selected: _viewMode == ReportViewMode.cards,
+          onSelected: (_) => _onViewModeChanged(ReportViewMode.cards),
+        ),
+      ],
+    );
+  }
+
+  String _formatNumberValue(num? value) =>
+      value == null ? 'N/A' : _numberFormat.format(value);
+
+  String _formatCurrencyValue(double? value) =>
+      value == null ? 'N/A' : _currencyFormat.format(value);
+
+  String _formatStatusValue(String? status) {
+    if (status == null || status.trim().isEmpty) return 'N/A';
+    return status.trim();
+  }
+
+  String _formatDisplayDate(DateTime? date) =>
+      date == null ? 'N/A' : _dateFormat.format(date);
+
+  Color _statusColor(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('out')) return const Color(0xFFD32F2F);
+    if (lower.contains('low')) return const Color(0xFFFF8F00);
+    if (lower.contains('fast') || lower.contains('in')) {
+      return const Color(0xFF2E7D32);
+    }
+    if (lower.contains('slow') || lower.contains('idle')) {
+      return const Color(0xFF455A64);
+    }
+    return const Color(0xFF233D4A);
+  }
+
+  Widget _buildStatusTag(String text) {
+    final color = _statusColor(text);
+    return Container(
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        text,
+        style: GoogleFonts.urbanist(
+          fontWeight: FontWeight.w700,
+          color: color,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.urbanist(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF57636C),
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.urbanist(
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF021036),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEntryCard(_ReportEntry entry) {
+    final accent = _accentColorForType(entry.type);
+    final statusText = _formatStatusValue(entry.status);
+
+    final List<Widget> rows = [];
+
+    switch (entry.type) {
+      case InventoryReportType.stockLevel:
+        rows
+          ..add(_buildCardRow('Category', entry.category ?? 'N/A'))
+          ..add(_buildCardRow('Quantity', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow('Min stock',
+              entry.minStock != null ? _formatNumberValue(entry.minStock) : 'Not set'))
+          ..add(_buildCardRow('Unit value', _formatCurrencyValue(entry.unitValue)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)))
+          ..add(_buildCardRow('Last updated', _formatDisplayDate(entry.referenceDate)));
+        break;
+      case InventoryReportType.restock:
+        rows
+          ..add(_buildCardRow('Quantity added', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow('Restocked on', _formatDisplayDate(entry.referenceDate)))
+          ..add(_buildCardRow('Unit value', _formatCurrencyValue(entry.unitValue)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)))
+          ..add(_buildCardRow('Notes',
+              (entry.notes == null || entry.notes!.trim().isEmpty) ? '—' : entry.notes!.trim()));
+        break;
+      case InventoryReportType.usage:
+        rows
+          ..add(_buildCardRow('Quantity', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow('Usage rate',
+              entry.usageRate == null ? 'N/A' : entry.usageRate!.toStringAsFixed(2)))
+          ..add(_buildCardRow('Last activity', _formatDisplayDate(entry.referenceDate)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)));
+        break;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE0E3E7), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12021036),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  entry.partName,
+                  style: GoogleFonts.urbanist(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              if (statusText != 'N/A') _buildStatusTag(statusText),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCardsView() {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _reportEntries.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, index) => _buildEntryCard(_reportEntries[index]),
+    );
+  }
+
   Widget _buildResultBody(BuildContext context) {
     if (_isLoading) {
       return const Padding(
@@ -680,59 +866,75 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       );
     }
 
+    if (_viewMode == ReportViewMode.cards) {
+      return _buildCardsView();
+    }
+
     final columns = _columnsForType(_selectedType);
     final accent = _accentColorForType(_selectedType);
-    final availableWidth = MediaQuery.of(context).size.width - 64;
+    final screenWidth = MediaQuery.of(context).size.width;
+    const horizontalPadding = 32.0;
+    const columnSpacing = 16.0;
+    final double computedWidth =
+        (screenWidth - horizontalPadding - (columns.length - 1) * columnSpacing) /
+            columns.length;
+    final double cellWidth = computedWidth.clamp(96.0, 220.0);
 
-    final dataColumns = columns
-        .map(
-          (column) => DataColumn(
-            numeric: column.isNumeric,
-            label: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                column.label,
-                textAlign:
-                    column.isNumeric ? TextAlign.right : TextAlign.left,
-                style: GoogleFonts.urbanist(
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  fontSize: 13,
-                ),
-              ),
+    Widget _buildHeader(String label, bool isNumeric) {
+      return SizedBox(
+        width: cellWidth,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            label,
+            textAlign: isNumeric ? TextAlign.right : TextAlign.left,
+            style: GoogleFonts.urbanist(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              fontSize: 13,
             ),
           ),
-        )
+        ),
+      );
+    }
+
+    Widget _buildCell(_ReportColumn column, _ReportEntry entry) {
+      return SizedBox(
+        width: cellWidth,
+        child: Text(
+          column.valueBuilder(entry),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          softWrap: true,
+          textAlign: column.isNumeric ? TextAlign.right : TextAlign.left,
+          style: GoogleFonts.urbanist(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF3B2E5A),
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+
+    final dataColumns = columns
+        .map((column) => DataColumn(
+              numeric: column.isNumeric,
+              label: _buildHeader(column.label, column.isNumeric),
+            ))
         .toList();
 
     final dataRows = _reportEntries
-        .map(
-          (entry) => DataRow(
-            cells: columns
-                .map(
-                  (column) => DataCell(
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 80),
-                      child: Text(
-                        column.valueBuilder(entry),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        softWrap: true,
-                        textAlign:
-                            column.isNumeric ? TextAlign.right : TextAlign.left,
-                        style: GoogleFonts.urbanist(
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF3B2E5A),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        )
+        .map((entry) => DataRow(
+              cells: columns
+                  .map((column) => DataCell(_buildCell(column, entry)))
+                  .toList(),
+            ))
         .toList();
+
+    final double baseTableWidth =
+        cellWidth * columns.length + columnSpacing * (columns.length - 1);
+    final double minTableWidth =
+        math.max(baseTableWidth, screenWidth - horizontalPadding);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -740,7 +942,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minWidth: availableWidth > 0 ? availableWidth : 0.0,
+            minWidth: minTableWidth,
           ),
           child: Material(
             color: Colors.white,
@@ -748,9 +950,9 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
               headingRowColor: MaterialStateProperty.all(accent),
               dataRowColor: MaterialStateProperty.all(Colors.white),
               showBottomBorder: true,
-              dividerThickness: 1.2,
-              columnSpacing: 24,
-              horizontalMargin: 16,
+              dividerThickness: 1.0,
+              columnSpacing: columnSpacing,
+              horizontalMargin: 12,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 72,
               columns: dataColumns,
@@ -1065,20 +1267,30 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Report Results',
-                                  style: GoogleFonts.urbanist(
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF3B2E5A),
-                                    fontSize: 18,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Report Results',
+                                        style: GoogleFonts.urbanist(
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF3B2E5A),
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildViewModeSelector(),
+                                    ],
                                   ),
                                 ),
+                                const SizedBox(width: 12),
                                 _buildResultCountChip(),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
                             Container(
                               width: double.infinity,
                               height: 1,

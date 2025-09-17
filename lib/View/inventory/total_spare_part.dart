@@ -201,6 +201,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     super.dispose();
   }
 
@@ -396,6 +397,9 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                         final double sellPrice = (p['sellPrice'] is num)
                             ? (p['sellPrice'] as num).toDouble()
                             : double.tryParse('${p['sellPrice']}') ?? 0.0;
+                        final int minStock = (p['minStock'] is int)
+                            ? p['minStock'] as int
+                            : int.tryParse('${p['minStock']}') ?? 0;
                         return _PartTile(
                           docId: p['id'] as String,
                           title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
@@ -412,6 +416,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                           inStockColor: Colors.green,
                           costPrice: cost,
                           sellPrice: sellPrice,
+                          minStock: minStock,
                         );
                       },
                     );
@@ -439,6 +444,7 @@ class _PartTile extends StatelessWidget {
     required this.imageUrl,
     required this.costPrice,
     required this.sellPrice,
+    this.minStock,
     this.inStockColor = const Color(0xFF04A24C),
   });
   final String docId;
@@ -452,6 +458,7 @@ class _PartTile extends StatelessWidget {
   final Color inStockColor;
   final double costPrice;
   final double sellPrice;
+  final int? minStock;
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -526,13 +533,14 @@ class _PartTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
-                  Text(
-                    'Part ID: $partId',
-                    style: GoogleFonts.urbanist(
-                      fontSize: 12,
-                      color: const Color(0xFF57636C),
+                  if (partId.trim().isNotEmpty)
+                    Text(
+                      'Part ID: $partId',
+                      style: GoogleFonts.urbanist(
+                        fontSize: 12,
+                        color: const Color(0xFF57636C),
+                      ),
                     ),
-                  ),
                   Text(
                     'Category: $category',
                     style: GoogleFonts.urbanist(
@@ -540,6 +548,14 @@ class _PartTile extends StatelessWidget {
                       color: Colors.grey,
                     ),
                   ),
+                  if (minStock != null)
+                    Text(
+                      'Min Stock Level: ${minStock! > 0 ? '$minStock units' : 'Not set'}',
+                      style: GoogleFonts.urbanist(
+                        fontSize: 12,
+                        color: const Color(0xFF57636C),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -566,33 +582,32 @@ class _PartTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (quantity == 0)
-                          Text(
-                            'In Stock: $quantity units',
-                            style: GoogleFonts.notoSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red,
-                            ),
-                          )
-                        else if (quantity > 0 && quantity < 10)
-                          Text(
-                            'In Stock: $quantity units',
-                            style: GoogleFonts.notoSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orangeAccent,
-                            ),
-                          )
-                        else if (quantity >= 10)
-                            Text(
-                              'In Stock: $quantity units',
+                        Builder(
+                          builder: (_) {
+                            final safeMin = minStock ?? 0;
+                            late final Color statusColor;
+                            late final String statusText;
+                            if (quantity <= 0) {
+                              statusColor = Colors.red;
+                              statusText = 'Out of Stock';
+                            } else if (safeMin > 0 && quantity < safeMin) {
+                              statusColor = Colors.orangeAccent;
+                              statusText = 'Low Stock';
+                            } else {
+                              statusColor = Colors.green;
+                              statusText = 'In Stock';
+                            }
+
+                            return Text(
+                              '$statusText: $quantity units',
                               style: GoogleFonts.notoSans(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.green,
+                                color: statusColor,
                               ),
-                            ),
+                            );
+                          },
+                        ),
 
                         if (lastRestocked.isNotEmpty)
                           Text(
