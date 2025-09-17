@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
 
 import '../../Controller/billing_controller.dart';
 import '../../Model/billing_model.dart';
@@ -199,6 +201,35 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
         _applyFilters();
       });
     });
+  }
+
+  // Function to show billing details or update form based on status
+  void _showBillingDetails(BillingWithStatus billingWithStatus) {
+    if (billingWithStatus.status.toLowerCase() == 'pending') {
+      _showUpdateBillingDialog(billingWithStatus);
+    } else {
+      _showBillingInfoDialog(billingWithStatus);
+    }
+  }
+
+  // Function to show update billing dialog for pending payments
+  void _showUpdateBillingDialog(BillingWithStatus billingWithStatus) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return UpdateBillingDialog(billingWithStatus: billingWithStatus);
+      },
+    );
+  }
+
+  // Function to show billing info dialog for paid payments
+  void _showBillingInfoDialog(BillingWithStatus billingWithStatus) {
+    showDialog(
+      context: context,
+      builder: (BuildContext context) {
+        return BillingInfoDialog(billingWithStatus: billingWithStatus);
+      },
+    );
   }
 
   @override
@@ -524,16 +555,21 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                                     ? '${billing.paymentDate!.day}/${billing.paymentDate!.month}/${billing.paymentDate!.year}'
                                     : 'N/A';
 
-                                return _buildBillingItem(
-                                  customerPhone: billingWithStatus.customerPhone,
-                                  customerName: billingWithStatus.customerName,
-                                  plate: billingWithStatus.plateNumber,
-                                  status: billingWithStatus.status.toUpperCase(),
-                                  statusColor: statusColor,
-                                  paymentMethod: paymentMethod.toUpperCase(),
-                                  paymentMethodColor: paymentMethodColor,
-                                  amount: 'RM ${billingWithStatus.totalAmount.toStringAsFixed(2)}',
-                                  date: dateString,
+                                return GestureDetector(
+                                  onTap: () {
+                                    _showBillingDetails(billingWithStatus);
+                                  },
+                                  child: _buildBillingItem(
+                                    customerPhone: billingWithStatus.customerPhone,
+                                    customerName: billingWithStatus.customerName,
+                                    plate: billingWithStatus.plateNumber,
+                                    status: billingWithStatus.status.toUpperCase(),
+                                    statusColor: statusColor,
+                                    paymentMethod: paymentMethod.toUpperCase(),
+                                    paymentMethodColor: paymentMethodColor,
+                                    amount: 'RM ${billingWithStatus.totalAmount.toStringAsFixed(2)}',
+                                    date: dateString,
+                                  ),
                                 );
                               },
                             ),
@@ -635,7 +671,7 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    paymentMethod,
+                    paymentMethod.isEmpty ? "NO PAYMENT YET" : paymentMethod,
                     style: TextStyle(
                       color: paymentMethodColor,
                       fontSize: 16,
@@ -671,6 +707,407 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+// Dialog for updating billing records (for PENDING status)
+class UpdateBillingDialog extends StatefulWidget {
+  final BillingWithStatus billingWithStatus;
+
+  const UpdateBillingDialog({Key? key, required this.billingWithStatus}) : super(key: key);
+
+  @override
+  _UpdateBillingDialogState createState() => _UpdateBillingDialogState();
+}
+
+class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
+  final ImagePicker _picker = ImagePicker();
+  XFile? _paymentProofImage;
+  String? _selectedPaymentMethod;
+  final TextEditingController _notesController = TextEditingController();
+  final List<String> _paymentMethodOptions = [
+    'Credit Card',
+    'Online Transfer',
+    'Cash',
+    'Debit Card'
+  ];
+
+  Future<void> _pickImage() async {
+    try {
+      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+      setState(() {
+        _paymentProofImage = image;
+      });
+    } catch (e) {
+      print('Error picking image: $e');
+    }
+  }
+
+  Future<void> _updateBilling() async {
+    if (_paymentProofImage == null || _selectedPaymentMethod == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment proof and payment method are required')),
+      );
+      return;
+    }
+
+    try {
+      // Update billing record in Firestore
+      await FirebaseFirestore.instance
+          .collection('billings')
+          .doc(widget.billingWithStatus.billing.id)
+          .update({
+        'paymentMethod': _selectedPaymentMethod,
+        'paymentDate': DateTime.now(),
+        'notes': _notesController.text,
+      });
+
+      // Update invoice status to paid
+      await FirebaseFirestore.instance
+          .collection('invoices')
+          .doc(widget.billingWithStatus.billing.invoiceID)
+          .update({
+        'status': 'paid',
+      });
+
+      // TODO: Upload payment proof image to storage and update the reference
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Payment updated successfully')),
+      );
+      Navigator.of(context).pop();
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error updating payment: $e')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'UPDATE PAYMENT',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0A4B5E),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Upload Payment Proof
+              const Text(
+                'Upload Payment Proof (Required*)',
+                style: TextStyle(fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
+              ),
+              const SizedBox(height: 8),
+              GestureDetector(
+                onTap: _pickImage,
+                child: Container(
+                  width: double.infinity,
+                  height: 150,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: Colors.grey),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: _paymentProofImage != null
+                      ? Image.file(File(_paymentProofImage!.path), fit: BoxFit.cover)
+                      : const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.cloud_upload, size: 40, color: Color(0xFF0A4B5E)),
+                      SizedBox(height: 8),
+                      Text('Tap to upload image',
+                        style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0A4B5E),
+                      ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Payment Method
+              const Text(
+                'Payment Method:',
+                style: TextStyle(fontWeight: FontWeight.bold,
+                    fontSize: 16
+                ),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                value: _selectedPaymentMethod,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                items: _paymentMethodOptions.map((String value) {
+                  return DropdownMenuItem<String>(
+                    value: value,
+                    child: Text(value),
+                  );
+                }).toList(),
+                onChanged: (String? newValue) {
+                  setState(() {
+                    _selectedPaymentMethod = newValue;
+                  });
+                },
+                hint: const Text('Select Payment Method'),
+              ),
+              const SizedBox(height: 20),
+
+              // Billing Notes
+              const Text(
+                'Billing Notes: (Optional)',
+                style: TextStyle(fontWeight: FontWeight.bold,
+                    fontSize: 16
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _notesController,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  hintText: 'Add any notes about this payment',
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Payment Summary
+              const Text(
+                'Payment Summary',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0A4B5E),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Payment Date',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
+                        Text(
+                          '${DateTime.now().day}/${DateTime.now().month}/${DateTime.now().year}',
+                          style: const TextStyle(fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Amount Paid',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
+                        Text(
+                          'RM ${widget.billingWithStatus.totalAmount.toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Action Buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: _updateBilling,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0A4B5E),
+                      ),
+                      child: const Text(
+                        'Update Payment',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Dialog for viewing billing details (for PAID status)
+class BillingInfoDialog extends StatelessWidget {
+  final BillingWithStatus billingWithStatus;
+
+  const BillingInfoDialog({Key? key, required this.billingWithStatus}) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final billing = billingWithStatus.billing;
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(20),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'PAYMENT DETAILS',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0A4B5E),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Customer Info
+              Text(
+                'Customer: ${billingWithStatus.customerName}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              Text('Plate: ${billingWithStatus.plateNumber}'),
+              const SizedBox(height: 20),
+
+              // Payment Method
+              Text(
+                'Payment Method: ${billing.paymentMethod ?? 'Not specified'}',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 20),
+
+              // Payment Summary
+              const Text(
+                'Payment Summary',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0A4B5E),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey[100],
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Payment Date'),
+                        Text(
+                          billing.paymentDate != null
+                              ? '${billing.paymentDate!.day}/${billing.paymentDate!.month}/${billing.paymentDate!.year}'
+                              : 'N/A',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Amount Paid'),
+                        Text(
+                          'RM ${billingWithStatus.totalAmount.toStringAsFixed(2)}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // // Notes (if any)
+              // if (billing.notes != null && billing.notes!.isNotEmpty) ...[
+              //   const Text(
+              //     'Notes:',
+              //     style: TextStyle(fontWeight: FontWeight.bold),
+              //   ),
+              //   const SizedBox(height: 8),
+              //   Text(billing.notes!),
+              //   const SizedBox(height: 20),
+              // ],
+
+              // Close Button
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF0A4B5E),
+                  ),
+                  child: const Text(
+                    'Close',
+                    style: TextStyle(color: Colors.white),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

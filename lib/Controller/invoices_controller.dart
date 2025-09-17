@@ -77,7 +77,7 @@ class InvoiceService {
         'vehiclesID': vehicleId, // Keep this field name consistent with your existing code
         'totalAmount': totalAmount,
         'status': 'pending',
-        'notes': notes ?? '',
+        'invoiceNotes': notes ?? '',
         'invoiceDate': FieldValue.serverTimestamp(),
       };
 
