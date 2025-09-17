@@ -17,13 +17,11 @@ class IVRestockWidget extends StatefulWidget {
 class _IVRestockWidgetState extends State<IVRestockWidget> {
   final SparePartController _controller = SparePartController();
   final scaffoldKey = GlobalKey<ScaffoldState>();
-  final _options = const ['Sakura Supplier', 'Honda Parts Co', 'AutoMax Supply'];
-  String? _selected;
   final _optionsWarehouse = const ['Warehouse A', 'Warehouse B', 'Main Storage'];
   String? _selectedWarehouse;
   final TextEditingController qtyController = TextEditingController();
   final TextEditingController notesController = TextEditingController();
-
+  DateTime? _selectedDate;
   @override
   void initState() {
     qtyController.clear();
@@ -50,9 +48,11 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
       await _controller.restockSparePart(
         docId: widget.sparePartId,
         quantityToAdd: qtyToAdd,
-        supplier: _selected,
         warehouse: _selectedWarehouse,
         notes: notesController.text,
+        requiredDate: _selectedDate != null
+            ? _selectedDate!.toIso8601String()
+            : null,
       );
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -130,10 +130,10 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                           return const Center(child: Text("Part not found"));
                         }
                         final part = snapshot.data!;
+                        final partName = part['partName'];
                         final partId = part['partId'];
                         final qty = part['quantity'] as int;
                         final category = part['category'];
-                        final location = part['location'];
                         return Container(
                           width: double.infinity,
                           decoration: BoxDecoration(
@@ -178,6 +178,29 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       SizedBox(height:8),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Name:',
+                                            style: GoogleFonts.urbanist(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w500,
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFF57636C),
+                                            ),
+
+                                          ),
+                                          Text(partName, style: GoogleFonts.urbanist(
+                                            fontSize: 20,
+                                            color: Color(0xFF57636C),
+                                          )
+                                          ),
+                                        ],
+                                      ),
+                                      SizedBox(height: 8,),
                                       Row(
                                         mainAxisSize: MainAxisSize.max,
                                         mainAxisAlignment:
@@ -411,91 +434,8 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                   ],
                                 ),
                                 SizedBox(height:16),
-                                Column(
-                                  mainAxisSize: MainAxisSize.max,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.max,
-                                      children: [
-                                        Icon(
-                                          Icons.business_outlined,
-                                          color: Color(0xFF780C28),
-                                          size: 20,
-                                        ),
-                                        SizedBox(width:8),
-                                        Text(
-                                          'Supplier',
-                                          style: GoogleFonts.urbanist(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: 0.0,
-                                            color: Color(0xFF57636C),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.fromSTEB(
-                                          0, 8, 0, 0),
-                                      child: DropdownButtonFormField<String>(
-                                        value: _selected,
-                                        items: _options
-                                            .map((o) => DropdownMenuItem(
-                                          value: o,
-                                          child: Text(
-                                            o,
-                                            style: GoogleFonts.urbanist( // or GoogleFonts.notoSans
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ))
-                                            .toList(),
-                                        onChanged: (val) => setState(() => _selected = val),
-                                        icon: Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          color: Theme.of(context).textTheme.bodyMedium?.color?.withOpacity(0.6) ??
-                                              const Color(0xFF57636C), // secondaryText-ish
-                                          size: 24,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: 'Select supplier',
-                                          hintStyle: GoogleFonts.urbanist(
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w500,
-                                            color: const Color(0xFF57636C),
-                                          ),
-                                          filled: true,
-                                          fillColor: Theme.of(context).colorScheme.surfaceVariant.withOpacity(0.2)
-                                          // or const Color(0xFFF1F4F8) to match FlutterFlow secondaryBackground
-                                          ,
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                                          enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(8),
-                                            borderSide: BorderSide(
-                                              color: const Color(0xFFE0E3E7), // alternate
-                                              width: 1,
-                                            ),
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(8),
-                                            borderSide: BorderSide(
-                                              color: const Color(0xFFE0E3E7),
-                                              width: 1,
-                                            ),
-                                          ),
-                                        ),
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w500,
-                                          color: Theme.of(context).textTheme.bodyMedium?.color ?? const Color(0xFF101518),
-                                        ),
-                                        dropdownColor: Colors.white,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+
+
                                 SizedBox(height:16),
                                 Column(
                                   mainAxisSize: MainAxisSize.max,
@@ -511,7 +451,7 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                         ),
                                         SizedBox(width:8),
                                         Text(
-                                          'Expected Delivery',
+                                          'Required Date',
                                           style: GoogleFonts.urbanist(
                                             fontSize: 20,
                                             fontWeight: FontWeight.w500,
@@ -524,48 +464,56 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                     Padding(
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           0, 8, 0, 0),
-                                      child: Container(
-                                        width: double.infinity,
-                                        height: 48,
-                                        decoration: BoxDecoration(
-                                          color: Colors.white,
-                                          borderRadius:
-                                          BorderRadius.circular(8),
-                                          border: Border.all(
-                                            color: Color(0xFFE0E3E7),
-                                            width: 1,
+                                      child: GestureDetector(
+                                        onTap: () async {
+                                          final picked = await showDatePicker(
+                                            context: context,
+                                            initialDate: _selectedDate ?? DateTime.now(),
+                                            firstDate: DateTime(2000),
+                                            lastDate: DateTime(2100),
+                                          );
+                                          if (picked != null) {
+                                            setState(() {
+                                              _selectedDate = picked;
+                                            });
+                                          }
+                                        },
+                                        child: Container(
+                                          width: double.infinity,
+                                          height: 48,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white,
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(
+                                              color: Color(0xFFE0E3E7),
+                                              width: 1,
+                                            ),
                                           ),
-                                        ),
-                                        child: Padding(
-                                          padding:
-                                          EdgeInsetsDirectional.fromSTEB(
-                                              16, 0, 16, 0),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.max,
-                                            mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                            crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                '2025-08-02',
-                                                style:
-                                                GoogleFonts.urbanist(
-                                                  fontSize: 16,
-                                                  fontWeight: FontWeight.w500,
-                                                  letterSpacing: 0.0,
-                                                  color: Color(0xFF57636C),
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                              children: [
+                                                Text(
+                                                  _selectedDate == null
+                                                      ? 'Select a date'
+                                                      : "${_selectedDate!.year}-${_selectedDate!.month.toString().padLeft(2, '0')}-${_selectedDate!.day.toString().padLeft(2, '0')}",
+                                                  style: GoogleFonts.urbanist(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: Color(0xFF57636C),
+                                                  ),
                                                 ),
-                                              ),
-                                              Icon(
-                                                Icons.date_range_outlined,
-                                                color:Color(0xFF57636C),
-                                                size: 20,
-                                              ),
-                                            ],
+                                                Icon(
+                                                  Icons.date_range_outlined,
+                                                  color: Color(0xFF57636C),
+                                                  size: 20,
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                      )
                                     ),
                                   ],
                                 ),

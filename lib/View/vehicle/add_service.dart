@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:ui';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   final TextEditingController _mileageController = TextEditingController();
   final TextEditingController _serviceRemarkController = TextEditingController();
   final TextEditingController _mechanicController = TextEditingController();
+  final TextEditingController _nextServiceController = TextEditingController();
 
   XFile? _pickedImage;
   List<Map<String, dynamic>> selectedItems = [];
@@ -38,7 +40,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   double get partsTotal {
     return selectedItems.fold<double>(0.0, (sum, item) {
       final qtyRaw = item['quantity'] ?? 0;
-      final priceRaw = item['price'] ?? 0;
+      final priceRaw = item['sellPrice'] ?? 0;
 
       final qty = qtyRaw is String ? int.tryParse(qtyRaw) ?? 0 : (qtyRaw as num).toInt();
       final price = priceRaw is String ? double.tryParse(priceRaw) ?? 0.0 : (priceRaw as num).toDouble();
@@ -90,14 +92,14 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
     try {
       final parts = selectedItems.map<VehicleService>((m) {
         final qty = (m['quantity'] as num).toInt();
-        final price = (m['price'] as num).toDouble();
+        final price = (m['sellPrice'] as num).toDouble();
         return VehicleService(
           partName: m['partName'] ?? '-',
-          partId: m['partId'] ?? '-',
+          partId: m['id'] ?? '-',
           quantity: qty,
           unitPrice: price,
-          lineTotal: qty * price,
-          sparePartDocId: m['sparePartDocId'],
+          grandTotal: qty * price,
+          sparePartDocId: m['id'],
           stockAtService: m['quantity'],
         );
       }).toList();
@@ -114,6 +116,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
         taxAmount: tax,
         grandTotal: grandTotal,
         mechanical:_mechanicController.text.trim(),
+        nextService:  int.tryParse(_nextServiceController.text.trim()) ?? 0,
       );
 
       final file = _pickedImage == null ? null : File(_pickedImage!.path);
@@ -368,7 +371,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         textInputAction: TextInputAction.next,
                                         obscureText: false,
                                         decoration: InputDecoration(
-                                          hintText: 'Mileage',
+                                          hintText: 'Mileage (KM)',
                                           hintStyle: GoogleFonts.urbanist(
                                             textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                               letterSpacing: 0.0,
@@ -422,90 +425,165 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           ),
                                         ),
                                         keyboardType: TextInputType.number,
-
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                        ],
                                       ),
                                     ),
                                     SizedBox(width:8),
                                   ],
                                 ),
                                 SizedBox(height:16),
-                                TextFormField(
-                                  controller:_mechanicController,
-                                  autofocus: true,
-                                  textCapitalization: TextCapitalization.words,
-                                  textInputAction: TextInputAction.next,
-                                  obscureText: false,
-                                  decoration: InputDecoration(
-                                    hintText:
-                                    'Mechanic Name',
-                                    hintStyle: GoogleFonts.urbanist(
-                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                        letterSpacing: 0.0,
-                                        color: Color(0xFFA7B1B5),
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller:_mechanicController,
+                                        autofocus: true,
+                                        textCapitalization: TextCapitalization.words,
+                                        textInputAction: TextInputAction.next,
+                                        obscureText: false,
+                                        decoration: InputDecoration(
+                                          hintText:
+                                          'Mechanic Name',
+                                          hintStyle: GoogleFonts.urbanist(
+                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFFA7B1B5),
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color:Color(0xFFE0E3E7),
+                                              width: 2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Color(0xFF4B39EF),
+                                              width: 2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          errorBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Color(0x00000000),
+                                              width: 2,
+                                            ),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          focusedErrorBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Color(0x00000000),
+                                              width: 1,
+                                            ),
+                                            borderRadius: BorderRadius.circular(8),
+                                          ),
+                                          filled: true,
+                                          fillColor: Color(0xFFF1F4F8),
+                                        ),
+                                        style: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Colors.black,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        validator: (value) {
+                                          // Your own validator logic
+                                          if (value == null || value.isEmpty) {
+                                            return 'Please enter text';
+                                          }
+                                          return null;
+                                        },
+                                        inputFormatters: [
+                                          if (!(Platform.isAndroid || Platform.isIOS))
+                                            TextInputFormatter.withFunction((oldValue, newValue) {
+                                              String capitalized = newValue.text
+                                                  .split(' ')
+                                                  .map((word) => word.isEmpty
+                                                  ? word
+                                                  : word[0].toUpperCase() + word.substring(1))
+                                                  .join(' ');
+                                              return TextEditingValue(
+                                                text: capitalized,
+                                                selection: newValue.selection,
+                                              );
+                                            }),
+                                        ],
                                       ),
                                     ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color:Color(0xFFE0E3E7),
-                                        width: 2,
+                                    const SizedBox(width:8),
+                                    Expanded(
+                                      child: TextFormField(
+                                        controller: _nextServiceController,
+                                        textInputAction: TextInputAction.next,
+                                        obscureText: false,
+                                        decoration: InputDecoration(
+                                          hintText: 'Next Service (KM)',
+                                          hintStyle: GoogleFonts.urbanist(
+                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFFA7B1B5),
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color:Color(0xFFE0E3E7),
+                                              width: 2,
+                                            ),
+                                            borderRadius:
+                                            BorderRadius.circular(8),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color:Color(0xFF4B39EF),
+                                              width: 2,
+                                            ),
+                                            borderRadius:
+                                            BorderRadius.circular(8),
+                                          ),
+                                          errorBorder: OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Color(0x00000000),
+                                              width: 2,
+                                            ),
+                                            borderRadius:
+                                            BorderRadius.circular(8),
+                                          ),
+                                          focusedErrorBorder:
+                                          OutlineInputBorder(
+                                            borderSide: BorderSide(
+                                              color: Color(0x00000000),
+                                              width: 1,
+                                            ),
+                                            borderRadius:
+                                            BorderRadius.circular(8),
+                                          ),
+                                          filled: true,
+                                          fillColor:Color(0xFFF1F4F8),
+                                        ),
+                                        style: GoogleFonts.urbanist(
+                                          textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                            letterSpacing: 0.0,
+                                            color: Colors.black,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                        ],
                                       ),
-                                      borderRadius: BorderRadius.circular(8),
                                     ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Color(0xFF4B39EF),
-                                        width: 2,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    errorBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Color(0x00000000),
-                                        width: 2,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    focusedErrorBorder: OutlineInputBorder(
-                                      borderSide: BorderSide(
-                                        color: Color(0x00000000),
-                                        width: 1,
-                                      ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    filled: true,
-                                    fillColor: Color(0xFFF1F4F8),
-                                  ),
-                                  style: GoogleFonts.urbanist(
-                                    textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                      letterSpacing: 0.0,
-                                      color: Colors.black,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  validator: (value) {
-                                    // Your own validator logic
-                                    if (value == null || value.isEmpty) {
-                                      return 'Please enter text';
-                                    }
-                                    return null;
-                                  },
-                                  inputFormatters: [
-                                    if (!(Platform.isAndroid || Platform.isIOS))
-                                      TextInputFormatter.withFunction((oldValue, newValue) {
-                                        String capitalized = newValue.text
-                                            .split(' ')
-                                            .map((word) => word.isEmpty
-                                            ? word
-                                            : word[0].toUpperCase() + word.substring(1))
-                                            .join(' ');
-                                        return TextEditingValue(
-                                          text: capitalized,
-                                          selection: newValue.selection,
-                                        );
-                                      }),
                                   ],
                                 ),
                               ],
@@ -593,7 +671,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                             ),
                                                             title: Text(part['partName'] ?? 'No Name'),
                                                             subtitle: Text(
-                                                              'Part ID: ${part['partId'] ?? '-'}   •   Stock: ${part['quantity'] ?? 0}   •   \$${(part['price'] ?? 0).toStringAsFixed(2)}',
+                                                              'Part ID: ${part['partId'] ?? '-'}   •   Stock: ${part['quantity'] ?? 0}   •   \$${(part['sellPrice'] ?? 0).toStringAsFixed(2)}',
                                                             ),
                                                             onTap: () => Navigator.pop(context, part),
                                                           );
@@ -610,12 +688,12 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         if (selectedPart != null) {
                                           setState(() {
                                             selectedItems.add({
-                                              // 'id': selectedPart['id'],
+                                              'id': selectedPart['id'],
                                               'partName': selectedPart['partName'],
                                               'partId': selectedPart['partId'],
                                               'quantity': 1,
                                               'stock': selectedPart['quantity'] ?? 0,
-                                              'price': (selectedPart['price'] ?? 0.0).toDouble(),
+                                              'sellPrice': (selectedPart['sellPrice'] ?? 0.0).toDouble(),
                                               // 'imageUrl': selectedPart['imageUrl'],
                                             });
                                           });
@@ -683,27 +761,27 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         final item = selectedItems[i];
                                         final inStock = (item['quantity'] ?? 0) > 0;
                                         final qty = item['quantity'] as int;
-                                        final price = (item['price'] as double);
+                                        final price = (item['sellPrice'] as double);
                                         final lineTotal = price * qty;
 
                                         return Row(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
 
-                                            if (item['imageUrl'] != null)
-                                              ClipRRect(
-                                                borderRadius: BorderRadius.circular(8),
-                                                child: Image.network(
-                                                  item['imageUrl'],
-                                                  width: 56,
-                                                  height: 56,
-                                                  fit: BoxFit.cover,
-                                                ),
-                                              )
-                                            else
-                                              const SizedBox(width: 0, height: 0),
-
-                                            if (item['imageUrl'] != null) const SizedBox(width: 10),
+                                            // if (item['imagePath'] != null)
+                                            //   ClipRRect(
+                                            //     borderRadius: BorderRadius.circular(8),
+                                            //     child: Image.memory(
+                                            //       base64Decode(item['imagePath']),
+                                            //       width: 56,
+                                            //       height: 56,
+                                            //       fit: BoxFit.cover,
+                                            //     ),
+                                            //   )
+                                            // else
+                                            //   const SizedBox(width: 0, height: 0),
+                                            //
+                                            // if (item['imageUrl'] != null) const SizedBox(width: 10),
 
                                             // Details
                                             Expanded(
@@ -1209,7 +1287,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         style: GoogleFonts.notoSans(
                                           textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                             letterSpacing: 0.0,
-                                            color: Colors.black,
+                                            color: Colors.white,
                                             fontSize: 16,
                                             fontWeight: FontWeight.w600,
                                           ),

@@ -571,7 +571,7 @@ class _VMServiceRecordWidgetState extends State<VMServiceRecordWidget> {
                                         ),
                                         const SizedBox(height: 4),
                                         Text(
-                                          service['nextServiceDue']
+                                          service['nextService']
                                                   ?.toString() ??
                                               '-',
                                           style: GoogleFonts.urbanist(
@@ -696,19 +696,6 @@ class _VMServiceRecordWidgetState extends State<VMServiceRecordWidget> {
                                     ),
                                   ),
                                   const SizedBox(height: 4),
-                                  Text(
-                                    'Part #: $partId',
-                                    style: GoogleFonts.notoSans(
-                                      textStyle: Theme.of(context)
-                                          .textTheme
-                                          .headlineMedium
-                                          ?.copyWith(
-                                            color: const Color(0xFF57636C),
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
