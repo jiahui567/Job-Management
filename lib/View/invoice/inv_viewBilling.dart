@@ -553,7 +553,7 @@ class _INVViewBillingWidgetState extends State<INVViewBillingWidget> {
                                 // Format date string
                                 String dateString = billing.paymentDate != null
                                     ? '${billing.paymentDate!.day}/${billing.paymentDate!.month}/${billing.paymentDate!.year}'
-                                    : 'N/A';
+                                    : 'No Payment Date';
 
                                 return GestureDetector(
                                   onTap: () {
@@ -1012,7 +1012,7 @@ class BillingInfoDialog extends StatelessWidget {
               const Text(
                 'PAYMENT DETAILS',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF0A4B5E),
                 ),
@@ -1022,16 +1022,25 @@ class BillingInfoDialog extends StatelessWidget {
               // Customer Info
               Text(
                 'Customer: ${billingWithStatus.customerName}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                ),
               ),
-              const SizedBox(height: 8),
-              Text('Plate: ${billingWithStatus.plateNumber}'),
-              const SizedBox(height: 20),
+              const SizedBox(height: 12),
+              Text('Plate: ${billingWithStatus.plateNumber}',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
 
               // Payment Method
               Text(
                 'Payment Method: ${billing.paymentMethod ?? 'Not specified'}',
-                style: const TextStyle(fontWeight: FontWeight.bold),
+                style: const TextStyle(fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
               ),
               const SizedBox(height: 20),
 
@@ -1039,7 +1048,7 @@ class BillingInfoDialog extends StatelessWidget {
               const Text(
                 'Payment Summary',
                 style: TextStyle(
-                  fontSize: 18,
+                  fontSize: 22,
                   fontWeight: FontWeight.bold,
                   color: Color(0xFF0A4B5E),
                 ),
@@ -1056,12 +1065,20 @@ class BillingInfoDialog extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Payment Date'),
+                        const Text('Payment Date',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
                         Text(
                           billing.paymentDate != null
                               ? '${billing.paymentDate!.day}/${billing.paymentDate!.month}/${billing.paymentDate!.year}'
-                              : 'N/A',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                              : '-',
+                          style: const TextStyle(fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                          ),
                         ),
                       ],
                     ),
@@ -1069,10 +1086,18 @@ class BillingInfoDialog extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Amount Paid'),
+                        const Text('Amount Paid',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Color(0xFF0A4B5E),
+                          ),
+                        ),
                         Text(
                           'RM ${billingWithStatus.totalAmount.toStringAsFixed(2)}',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: const TextStyle(fontWeight: FontWeight.bold,
+                            fontSize: 18,
+                          ),
                         ),
                       ],
                     ),

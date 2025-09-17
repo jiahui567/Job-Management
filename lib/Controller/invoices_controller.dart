@@ -92,7 +92,7 @@ class InvoiceService {
         'paymentImg': '',
         'paymentMethod': '',
         'billingNotes': '',
-        'status': 'pending', // Add status field for billing
+        //'status': 'pending', // Add status field for billing
       };
 
       // Add billing record
