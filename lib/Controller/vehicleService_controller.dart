@@ -12,7 +12,7 @@ class VehicleServiceController {
   final _db = FirebaseFirestore.instance;
   final _services = FirebaseFirestore.instance.collection('services');
   final _spares   = FirebaseFirestore.instance.collection('spare_parts');
-
+  final _jobs = FirebaseFirestore.instance.collection('jobs');
   Future<Uint8List> _readBytes(File file) async {
     return await file.readAsBytes();
   }
@@ -23,7 +23,7 @@ class VehicleServiceController {
         bool decrementStock = false,
       }) async {
     final docRef = _services.doc();
-
+    final jobRef     = _jobs.doc();
     String? b64;
     String? mime;
 
@@ -52,8 +52,17 @@ class VehicleServiceController {
       ..['attachmentB64'] = b64        // nullable; only present if image picked
       ..['attachmentMime'] = mime;
 
+    final jobPayload = <String, dynamic>{
+      'serviceId'      : docRef.id,
+      'mechanicsId'    : [],
+      'jobStatus'      : 'Pending',
+      'vehArrivalCheck': false,
+      'assignDateTime' : FieldValue.serverTimestamp(),
+      'reassignNotes'      : '',
+    };
     final batch = _db.batch();
     batch.set(docRef, data);
+    batch.set(jobRef, jobPayload);
 
     if (decrementStock) {
       for (final p in service.parts) {
