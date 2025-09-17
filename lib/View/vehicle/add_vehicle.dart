@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../Controller/vehicle_controller.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -20,7 +21,13 @@ class VMAddVehicleWidget extends StatefulWidget {
 }
 
 class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
+  final _formKey = GlobalKey<FormState>();
 
+  void _showSnack(BuildContext context, String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg)),
+    );
+  }
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _vehicleMakeController = TextEditingController();
   final TextEditingController _vehicleModelController = TextEditingController();
@@ -211,7 +218,7 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                           ),
                           SizedBox(height:16),
                           Form(
-                            // key: _model.formKey,
+                            key: _formKey,
                             autovalidateMode: AutovalidateMode.disabled,
                             child: Column(
                               mainAxisSize: MainAxisSize.max,
@@ -294,13 +301,8 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      validator: (value) {
-                                        // Your own validator logic
-                                        if (value == null || value.isEmpty) {
-                                          return 'Please enter text';
-                                        }
-                                        return null;
-                                      },
+                                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Vehicle make is required' : null,
+
                                       inputFormatters: [
                                         if (!(Platform.isAndroid || Platform.isIOS))
                                           TextInputFormatter.withFunction((oldValue, newValue) {
@@ -398,13 +400,8 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      validator: (value) {
-                                        // Your own validator logic
-                                        if (value == null || value.isEmpty) {
-                                          return 'Please enter text';
-                                        }
-                                        return null;
-                                      },
+                                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Vehicle model is required' : null,
+
                                       inputFormatters: [
                                         if (!(Platform.isAndroid || Platform.isIOS))
                                           TextInputFormatter.withFunction((oldValue, newValue) {
@@ -703,13 +700,13 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      validator: (value) {
-                                        // Your own validator logic
-                                        if (value == null || value.isEmpty) {
-                                          return 'Please enter text';
-                                        }
+                                      validator: (v) {
+                                        if (v == null || v.trim().isEmpty) return 'VIN is required';
+                                        final t = v.trim();
+                                        if (t.length != 17) return 'VIN must be 17 characters';
                                         return null;
                                       },
+
                                       inputFormatters: [
                                         if (!(Platform.isAndroid || Platform.isIOS))
                                           TextInputFormatter.withFunction((oldValue, newValue) {
@@ -820,13 +817,10 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      validator: (value) {
-                                        // Your own validator logic
-                                        if (value == null || value.isEmpty) {
-                                          return 'Please enter text';
-                                        }
-                                        return null;
+                                      validator: (v) {
+                                        if (v == null || v.trim().isEmpty) return 'Plate number is required';
                                       },
+
                                       inputFormatters: [
                                         if (!(Platform.isAndroid || Platform.isIOS))
                                           TextInputFormatter.withFunction((oldValue, newValue) {
@@ -1308,17 +1302,36 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                               Expanded(
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
+                                    final prefs = await SharedPreferences.getInstance();
+                                    final uid = prefs.getString('uid');
+
+                                    if (uid == null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(content: Text('You must be logged in to add a record.')),
+                                      );
+                                      return; // stop here
+                                    }
+                                    // 1) Validate all TextFormFields
+                                    if (!(_formKey.currentState?.validate() ?? false)) {
+                                      _showSnack(context, 'Please fix the highlighted fields.');
+                                      return;
+                                    }
+
+                                    // 2) Validate non-TextFormField inputs
+                                    if (_selectedFuelType == null || _selectedFuelType!.isEmpty) {
+                                      _showSnack(context, 'Please select a fuel type.');
+                                      return;
+                                    }
+
+                                    if (_selectedCustomerId == null || _selectedCustomerId!.isEmpty) {
+                                      _showSnack(context, 'Please select a customer.');
+                                      return;
+                                    }
+
                                     try {
                                       final plate = _plateController.text.trim();
 
-                                      if (plate.isEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('Please enter a plate number')),
-                                        );
-                                        return;
-                                      }
-
-                                      // 🔍 Check if plate already exists in Firestore
+                                      // 3) Uniqueness check for plate
                                       final existing = await FirebaseFirestore.instance
                                           .collection('vehicles')
                                           .where('plateNumber', isEqualTo: plate)
@@ -1326,35 +1339,34 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           .get();
 
                                       if (existing.docs.isNotEmpty) {
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(content: Text('This plate number already exists!')),
-                                        );
-                                        return; // stop here
+                                        _showSnack(context, 'This plate number already exists!');
+                                        return;
                                       }
+
+                                      // 4) If all good, proceed to save
                                       await vehicleService.addVehicle({
-                                        'plateNumber': _plateController.text,
-                                        'model': _vehicleModelController.text,
-                                        'color': _colorController.text,
-                                        'brand': _vehicleMakeController.text,
-                                        'year': _yearController.text,
-                                        'mileage': _mileageController.text,
-                                        'engine': _engineController.text,
-                                        'remark': _remarkController.text,
-                                        'vin': _vehicleVinController.text,
-                                        'fuelType': _selectedFuelType ?? '',
+                                        'plateNumber': _plateController.text.trim(),
+                                        'model': _vehicleModelController.text.trim(),
+                                        'color': _colorController.text.trim(),
+                                        'brand': _vehicleMakeController.text.trim(),
+                                        'year': _yearController.text.trim(),
+                                        'mileage': _mileageController.text.trim(),
+                                        'engine': _engineController.text.trim(),
+                                        'remark': _remarkController.text.trim(),
+                                        'vin': _vehicleVinController.text.trim(),
+                                        'fuelType': _selectedFuelType!,
                                         'customerId': _selectedCustomerId,
                                         'photoBase64': _base64Image ?? '',
+                                        'createdAt': FieldValue.serverTimestamp(),
                                       });
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Vehicle added successfully!')),
-                                      );
+
+                                      _showSnack(context, 'Vehicle added successfully!');
                                       Navigator.pop(context);
-                                    }catch(e){
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Error: $e')),
-                                      );
+                                    } catch (e) {
+                                      _showSnack(context, 'Error: $e');
                                     }
                                   },
+
                                   icon: const Icon(
                                     Icons.add_rounded,
                                     size: 20,
