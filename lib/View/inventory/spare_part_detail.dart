@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:ui';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/inventory/restock.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -29,6 +31,7 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
   void dispose() {
     super.dispose();
   }
+
   //TODO many field is missing, i didnt build correctly the class ba, need to design and think what is really needed and how it work
   @override
   Widget build(BuildContext context) {
@@ -81,19 +84,45 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
             final partName = data['partName'] ?? '-';
             final partNo = data['partId'] ?? '-';
             final category = data['category'] ?? '-';
-            final vendor = data['vendor'] ?? '-';
             final quantity = data['quantity'] ?? -1;
             final minStock = data['minStock'] ?? 0;
-            final location = data['department'] ?? '-';
-            final unitPrice = data['price']?.toString() ?? '-';
-            final lastProcured = data['lastProcured'] ?? '-';
-            final nextRestock = data['nextRestock'] ?? '-';
-            final usageRate = data['usageRate'] ?? '-';
-            final description =
-                data['description'] ?? '-';
-            final imageUrl =
-                data['imageUrl'] ??
-                'https://images.unsplash.com/photo-1723155005576-2a3f4670e12c';
+            final unitPrice = data['sellPrice']?.toString() ?? '-';
+            final costPrice = data['cost']?.toString() ?? '-';
+
+            DateTime? asDate(dynamic v) {
+              if (v == null) return null;
+              if (v is Timestamp) return v.toDate();
+              if (v is DateTime) return v;
+              if (v is int) {
+                return DateTime.fromMillisecondsSinceEpoch(
+                  v,
+                );
+              }
+              if (v is String) return DateTime.tryParse(v);
+              return null;
+            }
+
+            // Use 'requestedDate' or whatever your field is named
+            final DateTime? lastProcuredDt = asDate(data['requestedDate']);
+
+            // If you have intl in pubspec, format nicely; otherwise use a basic fallback
+            String _formatDate(DateTime? dt) {
+              if (dt == null) return '-';
+              // If you have intl: import 'package:intl/intl.dart';
+              // return DateFormat('dd MMM yyyy, h:mm a').format(dt);
+              return '${dt.year.toString().padLeft(4, '0')}-'
+                  '${dt.month.toString().padLeft(2, '0')}-'
+                  '${dt.day.toString().padLeft(2, '0')} '
+                  '${dt.hour.toString().padLeft(2, '0')}:'
+                  '${dt.minute.toString().padLeft(2, '0')}';
+            }
+
+            final lastProcured = _formatDate(lastProcuredDt);
+
+            final description = data['description'] ?? '-';
+            final imageBase64 =
+                data['imagePath'] ??
+                '';
 
             return SafeArea(
               child: SingleChildScrollView(
@@ -108,14 +137,22 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      //TODO image, need to save image, load image, now only load network image
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          imageUrl,
+                        child: imageBase64.isNotEmpty
+                            ? Image.memory(
+                          base64Decode(imageBase64),
                           width: double.infinity,
                           height: double.infinity,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
+                        )
+                            : Container(
+                          color: const Color(0xFFF1F4F8),
+                          child: const Icon(
+                            Icons.image_not_supported,
+                            size: 60,
+                            color: Colors.grey,
+                          ),
                         ),
                       ),
                     ),
@@ -154,7 +191,6 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                               children: [
                                 _infoRow('Part No.:', partNo),
                                 _infoRow('Category:', category),
-                                _infoRow('Vendor:', vendor),
                               ],
                             ),
                           ),
@@ -178,11 +214,6 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                                   'Min Stock Level:',
                                   '$minStock units',
                                   Icons.store,
-                                ),
-                                _infoRow(
-                                  'Location:',
-                                  location,
-                                  Icons.local_shipping,
                                 ),
                                 _infoRow(
                                   'Status:',
@@ -209,6 +240,11 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                             child: Column(
                               children: [
                                 _infoRow(
+                                  'Cost Price:',
+                                  'RM $costPrice',
+                                  Icons.attach_money,
+                                ),
+                                _infoRow(
                                   'Unit Price:',
                                   'RM $unitPrice',
                                   Icons.attach_money,
@@ -217,16 +253,6 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                                   'Last Procured:',
                                   lastProcured,
                                   Icons.receipt,
-                                ),
-                                _infoRow(
-                                  'Next Restock ETA:',
-                                  nextRestock,
-                                  Icons.schedule,
-                                ),
-                                _infoRow(
-                                  'Usage Rate:',
-                                  usageRate,
-                                  Icons.trending_up,
                                 ),
                               ],
                             ),
@@ -241,22 +267,34 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             padding: const EdgeInsets.all(16),
-                            child: Row(
+                            child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Icon(
-                                  Icons.description,
-                                  color: Color(0xFF780C28),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    description,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: const Color(0xFF57636C),
+                                Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.description,
+                                      color: Color(0xFF780C28),
                                     ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      "Description",
+                                      style: GoogleFonts.inter(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: const Color(0xFF101518),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+
+                                Text(
+                                  description,
+                                  style: GoogleFonts.inter(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w600,
+                                    color: const Color(0xFF57636C),
                                   ),
                                 ),
                               ],
@@ -268,17 +306,22 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                               onPressed: () {
                                 Navigator.push(
                                   context,
-                                  MaterialPageRoute(builder: (context)=>IVRestockWidget(sparePartId: widget.sparePartId,))
+                                  MaterialPageRoute(
+                                    builder: (context) => IVRestockWidget(
+                                      sparePartId: widget.sparePartId,
+                                    ),
+                                  ),
                                 );
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF2CA212),
                               ),
-                              child:  Text('Restock', style:
-                                GoogleFonts.urbanist(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    color:  Colors.white,
+                              child: Text(
+                                'Restock',
+                                style: GoogleFonts.urbanist(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
