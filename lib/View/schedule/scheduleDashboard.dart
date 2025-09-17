@@ -152,16 +152,10 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                   );
                                 }
 
-                                final serviceData =
-                                    serviceSnapshot.data!.data()
-                                        as Map<String, dynamic>?;
-
-                                final serviceType = toTitleCase(
-                                  serviceData?['serviceType'] ?? '-',
-                                );
-
-                                final vehicleId =
-                                    serviceData?['vehicleId'] ?? '';
+                                final serviceData = serviceSnapshot.data!.data() as Map<String, dynamic>?;
+                                final serviceType = toTitleCase(serviceData?['serviceType'] ?? '-');
+                                final vehicleId = serviceData?['vehicleId'] ?? '';
+                                final remarks = serviceData?['remarks'] ?? ''; // Get the job description
 
                                 return FutureBuilder<DocumentSnapshot>(
                                   future: FirebaseFirestore.instance
@@ -203,8 +197,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleModel: vehicleDisplay,
                                       carPlate: plateNumber,
                                       jobType: serviceType,
-                                      reportedDateTime:
-                                          serviceDate ?? job.reportedDateTime,
+                                      jobDescription: remarks,
+                                      reportedDateTime: serviceDate ?? job.reportedDateTime,
                                     );
 
                                     final formattedDate =
@@ -718,13 +712,29 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                             if (job.jobStatus == 'Pending' ||
                                 job.jobStatus == 'Progressing' ||
                                 job.jobStatus == 'Done') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      WSJobLogWidget(job: job),
-                                ),
-                              );
+                              // Fetch service data to get complete job information
+                              FirebaseFirestore.instance
+                                  .collection('services')
+                                  .doc(job.serviceId)
+                                  .get()
+                                  .then((serviceDoc) {
+                                final serviceData = serviceDoc.data() as Map<String, dynamic>?;
+                                final remarks = serviceData?['remarks'] ?? '';
+                                final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
+
+                                // Create updated job with complete information
+                                final updatedJob = job.copyWith(
+                                  jobDescription: remarks,
+                                  reportedDateTime: serviceDate,
+                                );
+
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => WSJobLogWidget(job: updatedJob),
+                                  ),
+                                );
+                              });
                             }
                           },
                           style: ElevatedButton.styleFrom(

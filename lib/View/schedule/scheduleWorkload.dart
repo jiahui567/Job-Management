@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/schedule/jobLogs.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -599,6 +600,11 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
     );
     final timeStr = DateFormat('h:mm a').format(job.assignDateTime);
 
+    // Get the job description from service data
+    final jobDescription = serviceData['remarks'] ?? '';
+    // Get the reported date from service data
+    final serviceDate = (serviceData['serviceDate'] as Timestamp?)?.toDate();
+
     Color statusColor;
     Color backgroundColor;
     Color borderColor;
@@ -643,10 +649,17 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
           ),
           GestureDetector(
             onTap: () {
+              // Create updated job with complete information
+              final updatedJob = job.copyWith(
+                jobType: serviceType,
+                jobDescription: jobDescription,
+                reportedDateTime: serviceDate,
+              );
+
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => WSJobLogWidget(job: job),
+                  builder: (context) => WSJobLogWidget(job: updatedJob),
                 ),
               );
             },
@@ -945,7 +958,20 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                             final serviceData = Map<String, dynamic>.from(
                               snapshot.data?['service'] ?? {},
                             );
-                            return widget.buildTaskItem(job, serviceData);
+
+                            // Get service data for complete job information
+                            final serviceType = serviceData['serviceType'] ?? 'Unknown Service';
+                            final jobDescription = serviceData['remarks'] ?? '';
+                            final serviceDate = (serviceData['serviceDate'] as Timestamp?)?.toDate();
+
+                            // Create updated job with complete information
+                            final updatedJob = job.copyWith(
+                              jobType: serviceType,
+                              jobDescription: jobDescription,
+                              reportedDateTime: serviceDate,
+                            );
+
+                            return widget.buildTaskItem(updatedJob, serviceData);
                           },
                         );
                       },

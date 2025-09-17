@@ -26,7 +26,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   List<Mechanics> _mechanicsList = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
-  final TextEditingController _jobDescController = TextEditingController();
+  // final TextEditingController _jobDescController = TextEditingController();
   String? _vehicleId;
   String? _customerId;
   bool _linking = true;
@@ -36,7 +36,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
-    _fetchJobDescription();
+    // _fetchJobDescription();
     _initializeTimelineStages();
     _resolveIds();
     MechanicsController().getAllMechanics().then((list) {
@@ -130,32 +130,32 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     }
   }
 
-  Future<void> _fetchJobDescription() async {
-    if (widget.job.serviceId.isEmpty) {
-      _jobDescController.text = 'N/A';
-      return;
-    }
-
-    final doc = await FirebaseFirestore.instance
-        .collection('services')
-        .doc(widget.job.serviceId)
-        .get();
-
-    if (doc.exists) {
-      final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
-      final formatted = remarks.isEmpty
-          ? 'N/A'
-          : remarks[0].toUpperCase() +
-                (remarks.length > 1 ? remarks.substring(1) : '');
-      setState(() {
-        _jobDescController.text = formatted;
-      });
-    } else {
-      setState(() {
-        _jobDescController.text = 'N/A';
-      });
-    }
-  }
+  // Future<void> _fetchJobDescription() async {
+  //   if (widget.job.serviceId.isEmpty) {
+  //     _jobDescController.text = 'N/A';
+  //     return;
+  //   }
+  //
+  //   final doc = await FirebaseFirestore.instance
+  //       .collection('services')
+  //       .doc(widget.job.serviceId)
+  //       .get();
+  //
+  //   if (doc.exists) {
+  //     final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
+  //     final formatted = remarks.isEmpty
+  //         ? 'N/A'
+  //         : remarks[0].toUpperCase() +
+  //               (remarks.length > 1 ? remarks.substring(1) : '');
+  //     setState(() {
+  //       _jobDescController.text = formatted;
+  //     });
+  //   } else {
+  //     setState(() {
+  //       _jobDescController.text = 'N/A';
+  //     });
+  //   }
+  // }
 
   Future<void> _updateStageChecked(
     String stageTitle,
@@ -612,12 +612,9 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                     if (jobStatus['text'] == 'Done')
                       GestureDetector(
                         onTap: () {
-                          // Navigate to AddInvoicePage
                           // Navigator.of(context).push(
                           //   MaterialPageRoute(
-                          //     builder: (context) => AddInvoicePage(
-                          //       jobId: widget.job.id,
-                          //     ),
+                          //     builder: (context) => const INVCreateNewInvWidget(),
                           //   ),
                           // );
                         },
@@ -776,9 +773,12 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
           widget.job.jobType != null ? toTitleCase(widget.job.jobType!) : 'N/A',
           jobStatus['color'],
         ),
+        // Job Description
         _buildDetailRow(
           Icons.description,
-          _jobDescController.text.isNotEmpty ? _jobDescController.text : 'N/A',
+          widget.job.jobDescription != null && widget.job.jobDescription!.isNotEmpty
+              ? toTitleCase(widget.job.jobDescription!)
+              : 'No remarks',
           jobStatus['color'],
         ),
         // Assigned Mechanic
@@ -789,6 +789,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               : 'Assigned to: N/A',
           jobStatus['color'],
         ),
+        // Reported Date
         _buildDetailRow(
           Icons.report,
           widget.job.reportedDateTime != null
@@ -799,9 +800,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         // Date & Time Assigned
         _buildDetailRow(
           Icons.calendar_month,
-          widget.job.assignDateTime != null
-              ? 'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.assignDateTime)}'
-              : 'Date & Time Assigned: N/A',
+          'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.assignDateTime)}',
           jobStatus['color'],
         ),
       ],
