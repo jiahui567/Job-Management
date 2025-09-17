@@ -98,24 +98,27 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                     return const Center(child: Text('No mechanics found'));
                   }
 
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: mechanics.map((mechanic) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              _selectedMechanic = mechanic;
-                            });
-                          },
-                          child: _buildMechanicProfile(
-                            mechanic.profileImg,
-                            mechanic.mechanicName,
+                  return SingleChildScrollView(
+                    scrollDirection: Axis.horizontal, // make it scrollable horizontally
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: mechanics.map((mechanic) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: GestureDetector(
+                            onTap: () {
+                              setState(() {
+                                _selectedMechanic = mechanic;
+                              });
+                            },
+                            child: _buildMechanicProfile(
+                              mechanic.profileImg,
+                              mechanic.mechanicName,
+                            ),
                           ),
-                        ),
-                      );
-                    }).toList(),
+                        );
+                      }).toList(),
+                    ),
                   );
                 },
               ),
@@ -442,6 +445,23 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+
+            if (_selectedMechanic?.contactNum != null)
+              Row(
+                children: [
+                  Icon(Icons.phone, size: 16, color: colors["CharcoalNavy"]),
+                  const SizedBox(width: 6),
+                  Text(
+                    _selectedMechanic!.contactNum,
+                    style: GoogleFonts.urbanist(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: colors["CharcoalNavy"]!.withValues(alpha:0.8),
+                    ),
+                  ),
+                ],
+              ),
             const SizedBox(height: 16),
 
             _selectedMechanic == null

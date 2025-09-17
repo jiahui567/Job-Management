@@ -714,6 +714,13 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               : 'Assigned to: N/A',
           jobStatus['color'],
         ),
+        _buildDetailRow(
+          Icons.report,
+          widget.job.reportedDateTime != null
+              ? 'Reported on: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.reportedDateTime!)}'
+              : 'Reported on: N/A',
+          jobStatus['color'],
+        ),
         // Date & Time Assigned
         _buildDetailRow(
           Icons.calendar_month,
