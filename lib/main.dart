@@ -28,7 +28,7 @@ class _MyAppState extends State<MyApp> {
 
   // Screens for each tab, need to edit to change page after others create their page
   final List<Widget> _pages = [
-    Center(child: Text("Dashboard Page")),
+    // Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
     CRMCustomerListPage(),
     Center(child: Text("Schedule Page")),
@@ -58,10 +58,10 @@ class _MyAppState extends State<MyApp> {
           currentIndex: _selectedIndex,
           onTap: _onItemTapped,
           items: const [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.dashboard_outlined),
-              label: "Dash",
-            ),
+            // BottomNavigationBarItem(
+            //   icon: Icon(Icons.dashboard_outlined),
+            //   label: "Dash",
+            // ),
             BottomNavigationBarItem(
               icon: Icon(Icons.directions_car_outlined),
               label: "Vehicles",
