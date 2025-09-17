@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show File;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
@@ -39,6 +40,11 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   String? _requesterName;
   String? _requesterDepartment;
   String? _category;
+  final _formKey = GlobalKey<FormState>();
+
+  String? _req(String? v, {String msg = 'This field is required'}) =>
+      (v == null || v.trim().isEmpty) ? msg : null;
+  num? _toNum(String? s) => s == null ? null : num.tryParse(s.trim());
   final List<String> _categories = const [
     'Electrical',
     'Mechanical',
@@ -122,7 +128,14 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   Future<void> _submitRequest() async {
     if (_submitting) return;
     setState(() => _submitting = true);
-
+    if (!(_formKey.currentState?.validate() ?? false)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please fix the highlighted fields.')),
+      );
+      setState(() => _submitting = false);
+      return;
+    }
+    _formKey.currentState?.save();
     // Collect validation errors and the valid payloads
     final List<String> errors = [];
     final List<SparePart> payload = [];
@@ -156,31 +169,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         expected = DateTime(expected.year, expected.month, expected.day);
       }
 
-      // Row label for errors
-      String row = "Error";
 
-      // --- Validations ---
-      if (name.isEmpty) {
-        errors.add("$row: Part name is required.");
-      }
-      if (qty == null || qty <= 0) {
-        errors.add("$row: Quantity must be a positive whole number.");
-      }
-      if (cost == null || cost < 0) {
-        errors.add("$row: Cost must be a number ≥ 0.");
-      }
-      if (sellPrice == null || sellPrice < 0) {
-        errors.add("$row: Selling price must be a number ≥ 0.");
-      }
-      if (expected != null && expected.isBefore(todayDateOnly)) {
-        errors.add("$row: Expected date cannot be in the past.");
-      }
-      // Soft warning (doesn't block submission)
-      final bool warnBelowCost = (cost != null && sellPrice != null && sellPrice < cost);
-
-      // If this row failed any hard validations, skip building payload
-      final bool rowHasError = errors.any((e) => e.startsWith(row));
-      if (rowHasError) continue;
 
       // Build SparePart model for valid row
       payload.add(
@@ -203,16 +192,10 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         ),
       );
 
-      // You can optionally surface non-blocking warnings per row
-      if (warnBelowCost) {
-        // Collect as info (do not add to `errors` so it won't block)
-        debugPrint("$row: Warning – selling price is below cost.");
-      }
+
     }
 
-    // Guard: at least one valid item to submit
     if (payload.isEmpty) {
-      // If there are errors, show them; otherwise generic message
       final String msg = errors.isNotEmpty
           ? errors.take(6).join("\n") + (errors.length > 6 ? "\n…more" : "")
           : "Please fill at least one row with valid values.";
@@ -232,7 +215,6 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
     }
 
     try {
-      // Persist all valid rows
       final ctrl = SparePartController();
       for (final sp in payload) {
         await ctrl.addSparePart(sp);
@@ -403,423 +385,67 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                 ),
                                 child: Padding(
                                   padding: const EdgeInsets.all(10),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text("Part Information ${index + 1}",
-                                              style: GoogleFonts.urbanist(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.bold,
-                                              )),
-                                          if (_parts.length > 1)
-                                            IconButton(
-                                              icon: Icon(Icons.close, color: Colors.red),
-                                              onPressed: () => setState(() => _parts.removeAt(index)),
-                                            ),
-                                        ],
-                                      ),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Part Name *',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                SizedBox(height: 8),
-                                                TextFormField(
-                                                  controller: _parts[index]["name"],
-                                                  autofocus: false,
-                                                  obscureText: false,
-                                                  decoration: InputDecoration(
-                                                    hintText:
-                                                        'Enter full part name',
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF021036,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF2797FF,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    errorBorder: OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color: Color(
-                                                          0xFFEE4444,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                    focusedErrorBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFFEE4444,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    filled: true,
-                                                    fillColor: Color(
-                                                      0xFFF0F5F9,
-                                                    ),
-                                                  ),
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                  ),
-                                                ),
-                                                SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Part ID (Optional)',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                TextFormField(
-                                                  controller: _parts[index]["id"],
-                                                  autofocus: false,
-                                                  obscureText: false,
-                                                  decoration: InputDecoration(
-                                                    hintText: 'If known',
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF021036,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF2797FF,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    errorBorder: OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color: Color(
-                                                          0xFFEE4444,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                    focusedErrorBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFFEE4444,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    filled: true,
-                                                    fillColor: Color(
-                                                      0xFFF0F5F9,
-                                                    ),
-                                                  ),
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                        ],
-                                      ),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Category *',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                SizedBox(
-                                                  height: 50,
-                                                  child: DropdownButtonFormField<String>(
-                                                    value: _parts[index]["category"],
-                                                    decoration: const InputDecoration(
-                                                      hintText:
-                                                          'Select category',
-                                                      isDense: true,
-                                                      contentPadding:
-                                                          EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 14,
-                                                          ),
-                                                      filled: true,
-                                                      fillColor: Color(
-                                                        0xFFF0F5F9,
-                                                      ),
-                                                      enabledBorder:
-                                                          OutlineInputBorder(
-                                                            borderSide:
-                                                                BorderSide(
-                                                                  color: Color(
-                                                                    0xFF021036,
-                                                                  ),
-                                                                  width: 1.4,
-                                                                ),
-                                                            borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
-                                                                ),
-                                                          ),
-                                                      focusedBorder:
-                                                          OutlineInputBorder(
-                                                            borderSide:
-                                                                BorderSide(
-                                                                  color: Color(
-                                                                    0xFF2797FF,
-                                                                  ),
-                                                                  width: 1.4,
-                                                                ),
-                                                            borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
-                                                                ),
-                                                          ),
-                                                    ),
-                                                    icon:
-                                                        const SizedBox.shrink(),
-                                                    items: _categories
-                                                        .map(
-                                                          (
-                                                            e,
-                                                          ) => DropdownMenuItem<String>(
-                                                            value: e,
-                                                            child: Text(
-                                                              e,
-                                                              style: GoogleFonts.urbanist(
-                                                                textStyle: Theme.of(context)
-                                                                    .textTheme
-                                                                    .headlineMedium
-                                                                    ?.copyWith(
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      color: const Color(
-                                                                        0xFF161C24,
-                                                                      ),
-                                                                      fontSize:
-                                                                          14,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                              ),
+                                  child: Form(
+                                    key: _formKey,
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text("Part Information ${index + 1}",
+                                                style: GoogleFonts.urbanist(
+                                                  fontSize: 16,
+                                                  fontWeight: FontWeight.bold,
+                                                )),
+                                            if (_parts.length > 1)
+                                              IconButton(
+                                                icon: Icon(Icons.close, color: Colors.red),
+                                                onPressed: () => setState(() => _parts.removeAt(index)),
+                                              ),
+                                          ],
+                                        ),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Part Name *',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
                                                             ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
                                                           ),
-                                                        )
-                                                        .toList(),
-                                                    onChanged: (val) =>
-                                                        setState(
-                                                          () => _category = val,
-                                                        ),
+                                                    ),
                                                   ),
-                                                ),
-
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          SizedBox(width: 16),
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Unit Type *',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                SizedBox(height: 8),
-                                                SizedBox(
-                                                  height:
-                                                      48, // keep height similar to your other fields
-                                                  child: DropdownButtonFormField<String>(
-                                                    value: _unitType,
+                                                  SizedBox(height: 8),
+                                                  TextFormField(
+                                                    controller: _parts[index]["name"],
+                                                    autofocus: false,
+                                                    obscureText: false,
+                                                    validator: (v) {
+                                                      final err = _req(v, msg: 'Part name is required');
+                                                      if (err != null) return err;
+                                                      if (v!.trim().length < 2) return 'Enter at least 2 characters';
+                                                      return null;
+                                                    },
                                                     decoration: InputDecoration(
-                                                      hintText: 'Select unit',
-                                                      hintStyle: GoogleFonts.urbanist(
-                                                        textStyle:
-                                                            Theme.of(context)
-                                                                .textTheme
-                                                                .headlineMedium
-                                                                ?.copyWith(
-                                                                  letterSpacing:
-                                                                      0.0,
-                                                                  color: Color(
-                                                                    0xFFa7b1b5,
-                                                                  ),
-                                                                  fontSize: 14,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                ),
-                                                      ),
-                                                      isDense: true,
-                                                      contentPadding:
-                                                          EdgeInsets.symmetric(
-                                                            horizontal: 12,
-                                                            vertical: 14,
-                                                          ),
-                                                      filled: true,
-                                                      fillColor: Color(
-                                                        0xFFF0F5F9,
-                                                      ),
+                                                      hintText:
+                                                          'Enter full part name',
                                                       enabledBorder:
                                                           OutlineInputBorder(
                                                             borderSide:
@@ -830,10 +456,8 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                                                   width: 1.4,
                                                                 ),
                                                             borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
+                                                                BorderRadius.circular(
+                                                                  8,
                                                                 ),
                                                           ),
                                                       focusedBorder:
@@ -846,28 +470,22 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                                                   width: 1.4,
                                                                 ),
                                                             borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
+                                                                BorderRadius.circular(
+                                                                  8,
                                                                 ),
                                                           ),
-                                                      errorBorder:
-                                                          OutlineInputBorder(
-                                                            borderSide:
-                                                                BorderSide(
-                                                                  color: Color(
-                                                                    0xFFEE4444,
-                                                                  ),
-                                                                  width: 1.4,
-                                                                ),
-                                                            borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
-                                                                ),
+                                                      errorBorder: OutlineInputBorder(
+                                                        borderSide: BorderSide(
+                                                          color: Color(
+                                                            0xFFEE4444,
                                                           ),
+                                                          width: 1.4,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              8,
+                                                            ),
+                                                      ),
                                                       focusedErrorBorder:
                                                           OutlineInputBorder(
                                                             borderSide:
@@ -878,676 +496,966 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                                                   width: 1.4,
                                                                 ),
                                                             borderRadius:
-                                                                BorderRadius.all(
-                                                                  Radius.circular(
-                                                                    8,
-                                                                  ),
+                                                                BorderRadius.circular(
+                                                                  8,
                                                                 ),
                                                           ),
-                                                    ),
-                                                    items: _unitTypes
-                                                        .map(
-                                                          (
-                                                            e,
-                                                          ) => DropdownMenuItem<String>(
-                                                            value: e,
-                                                            child: Text(
-                                                              e,
-                                                              style: GoogleFonts.urbanist(
-                                                                textStyle: Theme.of(context)
-                                                                    .textTheme
-                                                                    .headlineMedium
-                                                                    ?.copyWith(
-                                                                      letterSpacing:
-                                                                          0.0,
-                                                                      color: const Color(
-                                                                        0xFF161C24,
-                                                                      ),
-                                                                      fontSize:
-                                                                          14,
-                                                                      fontWeight:
-                                                                          FontWeight
-                                                                              .w500,
-                                                                    ),
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        )
-                                                        .toList(),
-                                                    onChanged: (val) =>
-                                                        setState(
-                                                          () => _unitType = val,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 20),
-                                      Column(
-                                        mainAxisSize: MainAxisSize.max,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Description *',
-                                            style: GoogleFonts.urbanist(
-                                              textStyle: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineMedium
-                                                  ?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Color(0xFF161c24),
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                            ),
-                                          ),
-                                          const SizedBox(height: 8),
-                                          TextFormField(
-                                            controller: _parts[index]["desc"],
-                                            autofocus: false,
-                                            obscureText: false,
-                                            decoration: InputDecoration(
-                                              hintText:
-                                                  'Describe the part and its purpose',
-                                              enabledBorder: OutlineInputBorder(
-                                                borderSide: BorderSide(
-                                                  color: Color(0xFF021036),
-                                                  width: 1.4,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              focusedBorder: OutlineInputBorder(
-                                                borderSide: BorderSide(
-                                                  color: Color(0xFF2797FF),
-                                                  width: 1.4,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              errorBorder: OutlineInputBorder(
-                                                borderSide: BorderSide(
-                                                  color: Color(0xFFEE4444),
-                                                  width: 1,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              focusedErrorBorder:
-                                                  OutlineInputBorder(
-                                                    borderSide: BorderSide(
-                                                      color: Color(0xFFEE4444),
-                                                      width: 1.4,
-                                                    ),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          8,
-                                                        ),
-                                                  ),
-                                              filled: true,
-                                              fillColor: Color(0xFFF0F5F9),
-                                            ),
-                                            style: GoogleFonts.urbanist(
-                                              textStyle: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineMedium
-                                                  ?.copyWith(
-                                                    letterSpacing: 0.0,
-                                                    color: Colors.black,
-                                                    fontSize: 14,
-                                                    fontWeight: FontWeight.w500,
-                                                  ),
-                                            ),
-                                            maxLines: 4,
-                                            minLines: 4,
-                                          ),
-                                          const SizedBox(height: 8),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 20),
-
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Estimated Quantity *',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                TextFormField(
-                                                  controller: _parts[index]["qty"],
-                                                  autofocus: false,
-                                                  obscureText: false,
-                                                  decoration: InputDecoration(
-                                                    hintText: 'Enter quantity',
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF021036,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF2797FF,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    errorBorder: OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color: Color(
-                                                          0xFFEE4444,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                    focusedErrorBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFFEE4444,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    filled: true,
-                                                    fillColor: Color(
-                                                      0xFFF0F5F9,
-                                                    ),
-                                                  ),
-                                                  style: GoogleFonts.manrope(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                  ),
-                                                  keyboardType:
-                                                      TextInputType.number,
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Expected Date *',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-
-                                                InkWell(
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  onTap:()=> _pickDate(index),
-                                                  child: Container(
-                                                    height: 48,
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(
+                                                      filled: true,
+                                                      fillColor: Color(
                                                         0xFFF0F5F9,
                                                       ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                      border: Border.all(
-                                                        color: const Color(
-                                                          0xFF021036,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
                                                     ),
-                                                    padding:
-                                                        const EdgeInsetsDirectional.fromSTEB(
-                                                          16,
-                                                          0,
-                                                          16,
-                                                          0,
-                                                        ),
-                                                    child: Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .spaceBetween,
-                                                      children: [
-                                                        // label that switches between hint and picked date
-                                                        Text(
-                                                          _parts[index]["expectedDate"] == null
-                                                              ? 'Select date'
-                                                              : _dateFormat.format(_parts[index]["expectedDate"]),
-                                                          style: GoogleFonts.manrope(
-                                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                              letterSpacing: 0.0,
-                                                              color: _parts[index]["expectedDate"] == null
-                                                                  ? const Color(0xFF636F81) // hint color
-                                                                  : const Color(0xFF161C24), // selected color
-                                                              fontSize: 14,
-                                                              fontWeight: FontWeight.w500,
-                                                            ),
-                                                          ),
-                                                        ),
-                                                        const Icon(
-                                                          Icons
-                                                              .calendar_today_rounded,
-                                                          color: Color(
-                                                            0xFF636F81,
-                                                          ),
-                                                          size: 20,
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 20),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Cost',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                TextFormField(
-                                                  controller: _parts[index]["price"],
-                                                  autofocus: false,
-                                                  obscureText: false,
-                                                  decoration: InputDecoration(
-                                                    hintText: 'Enter Price',
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF021036,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF2797FF,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    errorBorder: OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color: Color(
-                                                          0xFFEE4444,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Colors.black,
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
                                                           ),
                                                     ),
-                                                    focusedErrorBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFFEE4444,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    filled: true,
-                                                    fillColor: Color(
-                                                      0xFFF0F5F9,
-                                                    ),
                                                   ),
-                                                  style: GoogleFonts.manrope(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                  ),
-                                                  keyboardType:
-                                                      TextInputType.number,
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                        ],
-                                      ),
-                                      SizedBox(height: 8),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.max,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.max,
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  'Selling Price',
-                                                  style: GoogleFonts.urbanist(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Color(
-                                                            0xFF161c24,
-                                                          ),
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w600,
-                                                        ),
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 8),
-                                                TextFormField(
-                                                  controller: _parts[index]["sellPrice"],
-                                                  autofocus: false,
-                                                  obscureText: false,
-                                                  decoration: InputDecoration(
-                                                    hintText: 'Enter Price',
-                                                    enabledBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF021036,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    focusedBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFF2797FF,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    errorBorder: OutlineInputBorder(
-                                                      borderSide: BorderSide(
-                                                        color: Color(
-                                                          0xFFEE4444,
-                                                        ),
-                                                        width: 1.4,
-                                                      ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            8,
-                                                          ),
-                                                    ),
-                                                    focusedErrorBorder:
-                                                        OutlineInputBorder(
-                                                          borderSide:
-                                                              BorderSide(
-                                                                color: Color(
-                                                                  0xFFEE4444,
-                                                                ),
-                                                                width: 1.4,
-                                                              ),
-                                                          borderRadius:
-                                                              BorderRadius.circular(
-                                                                8,
-                                                              ),
-                                                        ),
-                                                    filled: true,
-                                                    fillColor: Color(
-                                                      0xFFF0F5F9,
-                                                    ),
-                                                  ),
-                                                  style: GoogleFonts.manrope(
-                                                    textStyle: Theme.of(context)
-                                                        .textTheme
-                                                        .headlineMedium
-                                                        ?.copyWith(
-                                                          letterSpacing: 0.0,
-                                                          color: Colors.black,
-                                                          fontSize: 14,
-                                                          fontWeight:
-                                                              FontWeight.w500,
-                                                        ),
-                                                  ),
-                                                  keyboardType:
-                                                      TextInputType.number,
-                                                ),
-                                                const SizedBox(height: 8),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 16),
-                                        ],
-                                      ),
-                                      Column(
-                                        mainAxisSize: MainAxisSize.max,
-                                        crossAxisAlignment: CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Upload Reference Image (Optional)',
-                                            style: GoogleFonts.manrope(
-                                              textStyle: Theme.of(context)
-                                                  .textTheme
-                                                  .headlineMedium
-                                                  ?.copyWith(
-                                                letterSpacing: 0.0,
-                                                color: Color(0xFF161c24),
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                          ),
-                                          SizedBox(height: 8),
-                                          InkWell(
-                                            onTap: ()=>_pickImage(index),
-                                            child: Container(
-                                              width: double.infinity,
-                                              constraints: const BoxConstraints(
-                                                minHeight: 96,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0x4C2797FF),
-                                                borderRadius: BorderRadius.circular(8),
-                                                border: Border.all(
-                                                  color: const Color(0xFF2797FF),
-                                                  width: 2,
-                                                ),
-                                              ),
-                                              child: Column(
-                                                mainAxisSize: MainAxisSize.max,
-                                                mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                                children: [
-                                                  if (_parts[index]["bytes"] == null) ...[
-                                                    const Icon(
-                                                      Icons.cloud_upload_outlined,
-                                                      color: Color(0xFF2797FF),
-                                                      size: 32,
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    Text(
-                                                      "Click to upload or drag and drop",
-                                                      style: GoogleFonts.manrope(
-                                                        color: Color(0xFF2797ff),
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    Text(
-                                                      "PNG, JPG up to 1MB",
-                                                      style: GoogleFonts.manrope(
-                                                        color: Color(0xFF636f81),
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                  ] else ...[
-                                                    ClipRRect(
-                                                      borderRadius: BorderRadius.circular(
-                                                        8,
-                                                      ),
-                                                      child: Image.memory(
-                                                        _parts[index]["bytes"],
-                                                        height: 120,
-                                                        fit: BoxFit.cover,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 8),
-                                                    Text(
-                                                      "Image selected",
-                                                      style: GoogleFonts.manrope(
-                                                        color: Color(0xFF2797ff),
-                                                        fontSize: 12,
-                                                        fontWeight: FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                  ],
+                                                  SizedBox(height: 8),
                                                 ],
                                               ),
                                             ),
-                                          ),
-                                          SizedBox(height: 8),
-                                        ],
-                                      ),
-                                      TextButton.icon(
-                                        onPressed: _addPart,
-                                        icon: const Icon(
-                                          Icons.add,
-                                          color: Colors.blue,
+
+                                          ],
                                         ),
-                                        label: const Text("Add Another Part"),
-                                      ),
-                                    ],
+                                        Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Category *',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  SizedBox(
+                                                    height: 50,
+                                                    child: DropdownButtonFormField<String>(
+                                                      validator: (v) => (v == null || v.isEmpty) ? 'Please select a category' : null,
+                                                      value: _parts[index]["category"],
+                                                      decoration: const InputDecoration(
+                                                        hintText:
+                                                            'Select category',
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.symmetric(
+                                                              horizontal: 12,
+                                                              vertical: 14,
+                                                            ),
+                                                        filled: true,
+                                                        fillColor: Color(
+                                                          0xFFF0F5F9,
+                                                        ),
+                                                        enabledBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFF021036,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                        focusedBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFF2797FF,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                      icon:
+                                                          const SizedBox.shrink(),
+                                                      items: _categories
+                                                          .map(
+                                                            (
+                                                              e,
+                                                            ) => DropdownMenuItem<String>(
+                                                              value: e,
+                                                              child: Text(
+                                                                e,
+                                                                style: GoogleFonts.urbanist(
+                                                                  textStyle: Theme.of(context)
+                                                                      .textTheme
+                                                                      .headlineMedium
+                                                                      ?.copyWith(
+                                                                        letterSpacing:
+                                                                            0.0,
+                                                                        color: const Color(
+                                                                          0xFF161C24,
+                                                                        ),
+                                                                        fontSize:
+                                                                            14,
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w500,
+                                                                      ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          )
+                                                          .toList(),
+                                                      onChanged: (val) =>
+                                                          setState(
+                                                            () => _parts[index]["category"] = val,
+                                                          ),
+                                                    ),
+                                                  ),
+
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            SizedBox(width: 16),
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Unit Type *',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  SizedBox(height: 8),
+                                                  SizedBox(
+                                                    height:
+                                                        48, // keep height similar to your other fields
+                                                    child: DropdownButtonFormField<String>(
+                                                      value: _unitType,
+                                                      validator: (v) => (v == null || v.isEmpty) ? 'Please select unit type' : null,
+                                                      decoration: InputDecoration(
+                                                        hintText: 'Select unit',
+                                                        hintStyle: GoogleFonts.urbanist(
+                                                          textStyle:
+                                                              Theme.of(context)
+                                                                  .textTheme
+                                                                  .headlineMedium
+                                                                  ?.copyWith(
+                                                                    letterSpacing:
+                                                                        0.0,
+                                                                    color: Color(
+                                                                      0xFFa7b1b5,
+                                                                    ),
+                                                                    fontSize: 14,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w500,
+                                                                  ),
+                                                        ),
+                                                        isDense: true,
+                                                        contentPadding:
+                                                            EdgeInsets.symmetric(
+                                                              horizontal: 12,
+                                                              vertical: 14,
+                                                            ),
+                                                        filled: true,
+                                                        fillColor: Color(
+                                                          0xFFF0F5F9,
+                                                        ),
+                                                        enabledBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFF021036,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                        focusedBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFF2797FF,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                        errorBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFFEE4444,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                        focusedErrorBorder:
+                                                            OutlineInputBorder(
+                                                              borderSide:
+                                                                  BorderSide(
+                                                                    color: Color(
+                                                                      0xFFEE4444,
+                                                                    ),
+                                                                    width: 1.4,
+                                                                  ),
+                                                              borderRadius:
+                                                                  BorderRadius.all(
+                                                                    Radius.circular(
+                                                                      8,
+                                                                    ),
+                                                                  ),
+                                                            ),
+                                                      ),
+                                                      items: _unitTypes
+                                                          .map(
+                                                            (
+                                                              e,
+                                                            ) => DropdownMenuItem<String>(
+                                                              value: e,
+                                                              child: Text(
+                                                                e,
+                                                                style: GoogleFonts.urbanist(
+                                                                  textStyle: Theme.of(context)
+                                                                      .textTheme
+                                                                      .headlineMedium
+                                                                      ?.copyWith(
+                                                                        letterSpacing:
+                                                                            0.0,
+                                                                        color: const Color(
+                                                                          0xFF161C24,
+                                                                        ),
+                                                                        fontSize:
+                                                                            14,
+                                                                        fontWeight:
+                                                                            FontWeight
+                                                                                .w500,
+                                                                      ),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          )
+                                                          .toList(),
+                                                      onChanged: (val) =>
+                                                          setState(
+                                                            () => _parts[index]["unitType"] = val,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.max,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Description *',
+                                              style: GoogleFonts.urbanist(
+                                                textStyle: Theme.of(context)
+                                                    .textTheme
+                                                    .headlineMedium
+                                                    ?.copyWith(
+                                                      letterSpacing: 0.0,
+                                                      color: Color(0xFF161c24),
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextFormField(
+                                              controller: _parts[index]["desc"],
+                                              autofocus: false,
+                                              obscureText: false,
+                                              decoration: InputDecoration(
+                                                hintText:
+                                                    'Describe the part and its purpose',
+                                                enabledBorder: OutlineInputBorder(
+                                                  borderSide: BorderSide(
+                                                    color: Color(0xFF021036),
+                                                    width: 1.4,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                focusedBorder: OutlineInputBorder(
+                                                  borderSide: BorderSide(
+                                                    color: Color(0xFF2797FF),
+                                                    width: 1.4,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                errorBorder: OutlineInputBorder(
+                                                  borderSide: BorderSide(
+                                                    color: Color(0xFFEE4444),
+                                                    width: 1,
+                                                  ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                focusedErrorBorder:
+                                                    OutlineInputBorder(
+                                                      borderSide: BorderSide(
+                                                        color: Color(0xFFEE4444),
+                                                        width: 1.4,
+                                                      ),
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                            8,
+                                                          ),
+                                                    ),
+                                                filled: true,
+                                                fillColor: Color(0xFFF0F5F9),
+                                              ),
+                                              style: GoogleFonts.urbanist(
+                                                textStyle: Theme.of(context)
+                                                    .textTheme
+                                                    .headlineMedium
+                                                    ?.copyWith(
+                                                      letterSpacing: 0.0,
+                                                      color: Colors.black,
+                                                      fontSize: 14,
+                                                      fontWeight: FontWeight.w500,
+                                                    ),
+                                              ),
+                                              maxLines: 4,
+                                              minLines: 4,
+                                            ),
+                                            const SizedBox(height: 8),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+
+                                        Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Estimated Quantity *',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  TextFormField(
+                                                    controller: _parts[index]["qty"],
+                                                    autofocus: false,
+                                                    obscureText: false,
+                                                    validator: (v) {
+                                                      final err = _req(v, msg: 'Quantity is required');
+                                                      if (err != null) return err;
+                                                      final n = int.tryParse(v!.trim());
+                                                      if (n == null) return 'Enter a whole number';
+                                                      if (n <= 0) return 'Quantity must be > 0';
+                                                      return null;
+                                                    },
+                                                    decoration: InputDecoration(
+                                                      hintText: 'Enter quantity',
+                                                      enabledBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF021036,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      focusedBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF2797FF,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      errorBorder: OutlineInputBorder(
+                                                        borderSide: BorderSide(
+                                                          color: Color(
+                                                            0xFFEE4444,
+                                                          ),
+                                                          width: 1.4,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              8,
+                                                            ),
+                                                      ),
+                                                      focusedErrorBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFFEE4444,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      filled: true,
+                                                      fillColor: Color(
+                                                        0xFFF0F5F9,
+                                                      ),
+                                                    ),
+                                                    style: GoogleFonts.manrope(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Colors.black,
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                    ),
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Expected Date *',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+
+                                                  FormField<DateTime>(
+                                                    validator: (_) =>
+                                                    _parts[index]["expectedDate"] == null ? 'Please pick a date' : null,
+                                                    builder: (state) {
+                                                      final picked = _parts[index]["expectedDate"] as DateTime?;
+                                                      return Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          InkWell(
+                                                            borderRadius: BorderRadius.circular(8),
+                                                            onTap: () async {
+                                                              await _pickDate(index);
+                                                              // after picking, notify the form field
+                                                              state.didChange(_parts[index]["expectedDate"]);
+                                                            },
+                                                            child: Container(
+                                                              height: 48,
+                                                              decoration: BoxDecoration(
+                                                                color: const Color(0xFFF0F5F9),
+                                                                borderRadius: BorderRadius.circular(8),
+                                                                border: Border.all(
+                                                                  color: state.hasError ? const Color(0xFFEE4444) : const Color(0xFF021036),
+                                                                  width: 1.4,
+                                                                ),
+                                                              ),
+                                                              padding: const EdgeInsets.symmetric(horizontal: 16),
+                                                              child: Row(
+                                                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                                children: [
+                                                                  Text(
+                                                                    picked == null ? 'Select date' : _dateFormat.format(picked),
+                                                                    style: GoogleFonts.manrope(
+                                                                      textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                                                        letterSpacing: 0.0,
+                                                                        color: picked == null ? const Color(0xFF636F81) : const Color(0xFF161C24),
+                                                                        fontSize: 14,
+                                                                        fontWeight: FontWeight.w500,
+                                                                      ),
+                                                                    ),
+                                                                  ),
+                                                                  const Icon(Icons.calendar_today_rounded, color: Color(0xFF636F81), size: 20),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          if (state.hasError) ...[
+                                                            const SizedBox(height: 6),
+                                                            Text(state.errorText!, style: const TextStyle(color: Color(0xFFEE4444), fontSize: 12)),
+                                                          ],
+                                                        ],
+                                                      );
+                                                    },
+                                                  ),
+
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 20),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Cost (RM)',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  TextFormField(
+                                                    controller: _parts[index]["price"],
+                                                    validator: (v) {
+                                                      final err = _req(v, msg: 'Cost is required');
+                                                      if (err != null) return err;
+                                                    },
+                                                    inputFormatters: [
+                                                      FilteringTextInputFormatter.digitsOnly,
+                                                    ],
+                                                    autofocus: false,
+                                                    obscureText: false,
+                                                    decoration: InputDecoration(
+                                                      hintText: 'Enter Price',
+                                                      enabledBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF021036,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      focusedBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF2797FF,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      errorBorder: OutlineInputBorder(
+                                                        borderSide: BorderSide(
+                                                          color: Color(
+                                                            0xFFEE4444,
+                                                          ),
+                                                          width: 1.4,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              8,
+                                                            ),
+                                                      ),
+                                                      focusedErrorBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFFEE4444,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      filled: true,
+                                                      fillColor: Color(
+                                                        0xFFF0F5F9,
+                                                      ),
+                                                    ),
+                                                    style: GoogleFonts.manrope(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Colors.black,
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                    ),
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                          ],
+                                        ),
+                                        SizedBox(height: 8),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.max,
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                mainAxisSize: MainAxisSize.max,
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Selling Price (RM)',
+                                                    style: GoogleFonts.urbanist(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Color(
+                                                              0xFF161c24,
+                                                            ),
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                  TextFormField(
+                                                    controller: _parts[index]["sellPrice"],
+                                                    validator: (v) {
+                                                      final err = _req(v, msg: 'Selling price is required');
+                                                      if (err != null) return err;
+                                                      final sell = _toNum(v);
+                                                      if (sell == null) return 'Enter a valid number';
+                                                      if (sell < 0) return 'Selling price cannot be negative';
+
+                                                      // compare with cost (optional rule)
+                                                      final cost = (_parts[index]["price"]?.text);
+                                                      if (cost != null && sell < cost) {
+                                                        return 'Selling price is below cost';
+                                                      }
+                                                      return null;
+                                                    },
+                                                    autofocus: false,
+                                                    obscureText: false,
+                                                    decoration: InputDecoration(
+                                                      hintText: 'Enter Price',
+                                                      enabledBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF021036,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      focusedBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFF2797FF,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      errorBorder: OutlineInputBorder(
+                                                        borderSide: BorderSide(
+                                                          color: Color(
+                                                            0xFFEE4444,
+                                                          ),
+                                                          width: 1.4,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius.circular(
+                                                              8,
+                                                            ),
+                                                      ),
+                                                      focusedErrorBorder:
+                                                          OutlineInputBorder(
+                                                            borderSide:
+                                                                BorderSide(
+                                                                  color: Color(
+                                                                    0xFFEE4444,
+                                                                  ),
+                                                                  width: 1.4,
+                                                                ),
+                                                            borderRadius:
+                                                                BorderRadius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                      filled: true,
+                                                      fillColor: Color(
+                                                        0xFFF0F5F9,
+                                                      ),
+                                                    ),
+                                                    style: GoogleFonts.manrope(
+                                                      textStyle: Theme.of(context)
+                                                          .textTheme
+                                                          .headlineMedium
+                                                          ?.copyWith(
+                                                            letterSpacing: 0.0,
+                                                            color: Colors.black,
+                                                            fontSize: 14,
+                                                            fontWeight:
+                                                                FontWeight.w500,
+                                                          ),
+                                                    ),
+                                                    keyboardType:
+                                                        TextInputType.number,
+                                                  ),
+                                                  const SizedBox(height: 8),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(width: 16),
+                                          ],
+                                        ),
+                                        Column(
+                                          mainAxisSize: MainAxisSize.max,
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              'Upload Reference Image (Optional)',
+                                              style: GoogleFonts.manrope(
+                                                textStyle: Theme.of(context)
+                                                    .textTheme
+                                                    .headlineMedium
+                                                    ?.copyWith(
+                                                  letterSpacing: 0.0,
+                                                  color: Color(0xFF161c24),
+                                                  fontSize: 14,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(height: 8),
+                                            InkWell(
+                                              onTap: ()=>_pickImage(index),
+                                              child: Container(
+                                                width: double.infinity,
+                                                constraints: const BoxConstraints(
+                                                  minHeight: 96,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: const Color(0x4C2797FF),
+                                                  borderRadius: BorderRadius.circular(8),
+                                                  border: Border.all(
+                                                    color: const Color(0xFF2797FF),
+                                                    width: 2,
+                                                  ),
+                                                ),
+                                                child: Column(
+                                                  mainAxisSize: MainAxisSize.max,
+                                                  mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                                  children: [
+                                                    if (_parts[index]["bytes"] == null) ...[
+                                                      const Icon(
+                                                        Icons.cloud_upload_outlined,
+                                                        color: Color(0xFF2797FF),
+                                                        size: 32,
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                      Text(
+                                                        "Click to upload or drag and drop",
+                                                        style: GoogleFonts.manrope(
+                                                          color: Color(0xFF2797ff),
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                      Text(
+                                                        "PNG, JPG up to 1MB",
+                                                        style: GoogleFonts.manrope(
+                                                          color: Color(0xFF636f81),
+                                                          fontSize: 11,
+                                                          fontWeight: FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                    ] else ...[
+                                                      ClipRRect(
+                                                        borderRadius: BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                        child: Image.memory(
+                                                          _parts[index]["bytes"],
+                                                          height: 120,
+                                                          fit: BoxFit.cover,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 8),
+                                                      Text(
+                                                        "Image selected",
+                                                        style: GoogleFonts.manrope(
+                                                          color: Color(0xFF2797ff),
+                                                          fontSize: 12,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                            SizedBox(height: 8),
+                                          ],
+                                        ),
+                                        TextButton.icon(
+                                          onPressed: _addPart,
+                                          icon: const Icon(
+                                            Icons.add,
+                                            color: Colors.blue,
+                                          ),
+                                          label: const Text("Add Another Part"),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

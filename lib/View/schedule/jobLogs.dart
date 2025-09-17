@@ -5,6 +5,8 @@ import 'package:intl/intl.dart';
 import '../../Controller/mechanics_controller.dart';
 import '../../Model/jobs_model.dart';
 import '../../Model/mechanics_model.dart';
+import '../cms/cus_profile.dart';
+import '../vehicle/vehicle_detail.dart';
 import 'colouring.dart';
 
 class WSJobLogWidget extends StatefulWidget {
@@ -19,12 +21,15 @@ class WSJobLogWidget extends StatefulWidget {
 class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   final TextEditingController _notesController = TextEditingController();
   int _mechanicCount = 1;
-  List<Mechanics> _mechanicsList = [];
   List<String?> _selectedMechanics = [null];
   List<String> _mechanicNames = [];
+  List<Mechanics> _mechanicsList = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
   final TextEditingController _jobDescController = TextEditingController();
+  String? _vehicleId;
+  String? _customerId;
+  bool _linking = true;
 
   @override
   void initState() {
@@ -33,11 +38,47 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     _fetchReassignNotes();
     _fetchJobDescription();
     _initializeTimelineStages();
+    _resolveIds();
     MechanicsController().getAllMechanics().then((list) {
       setState(() {
         _mechanicsList = list;
       });
     });
+  }
+
+  Future<void> _resolveIds() async {
+    try {
+      // 1) service → vehicleId
+      final service = await FirebaseFirestore.instance
+          .collection('services')
+          .doc(widget.job.serviceId)
+          .get();
+
+      final vId = service.data()?['vehicleId'] as String?;
+      String? cId;
+
+      // 2) vehicle → customerId
+      if (vId != null && vId.isNotEmpty) {
+        final vehicle = await FirebaseFirestore.instance
+            .collection('vehicles')
+            .doc(vId)
+            .get();
+        cId = vehicle.data()?['customerId'] as String?;
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _vehicleId = vId;
+        _customerId = cId;
+        _linking = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _linking = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not load linked records')),
+      );
+    }
   }
 
   void _initializeTimelineStages() {
@@ -628,11 +669,33 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               title: 'Vehicle Information',
               icon: Icons.directions_car,
               buttonText: 'View Vehicle',
+              onPressed: (!_linking && _vehicleId != null)
+                  ? () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              VMVehicleDetailWidget(docId: _vehicleId!),
+                        ),
+                      );
+                    }
+                  : null,
             ),
             _buildInfoSection(
               title: 'Customer Details',
               icon: Icons.person,
               buttonText: 'View Profile',
+              onPressed: (!_linking && _customerId != null)
+                  ? () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              CRMCustomerProfilePage(customerId: _customerId!),
+                        ),
+                      );
+                    }
+                  : null,
             ),
             _buildJobDetailsSection(),
           ],
@@ -645,7 +708,10 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     required String title,
     required IconData icon,
     required String buttonText,
+    VoidCallback? onPressed,
   }) {
+    final bool enabled = onPressed != null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -663,9 +729,11 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             Icon(icon, color: colors["DarkCyanBlue"], size: 20),
             const SizedBox(width: 8),
             ElevatedButton(
-              onPressed: () {},
+              onPressed: onPressed,
               style: ElevatedButton.styleFrom(
-                backgroundColor: colors["MediumGrey"],
+                backgroundColor: enabled
+                    ? colors["CharcoalNavy"]
+                    : colors["MediumGrey"],
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 4,
