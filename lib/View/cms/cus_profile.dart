@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import '../../Controller/customer_controller.dart';
 import '../../Model/customer_model.dart';
+import '../vehicle/vehicle_detail.dart'; // VMVehicleDetailWidget
 
 class AppColors {
   static const culturedWhite1 = Color(0xFFF3F3F3);
@@ -38,13 +39,12 @@ class CRMCustomerProfilePage extends StatefulWidget {
 }
 
 class _CRMCustomerProfilePageState extends State<CRMCustomerProfilePage> {
-  final _controller = CustomerController();
+  final _customerController = CustomerController();
 
   final _nameCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
 
-  // Gender value (null means not selected yet)
   String? _gender;
 
   @override
@@ -73,7 +73,7 @@ class _CRMCustomerProfilePageState extends State<CRMCustomerProfilePage> {
     }
 
     try {
-      await _controller.updateCustomer(widget.customerId, {
+      await _customerController.updateCustomer(widget.customerId, {
         'name': name,
         'phone': phone,
         'email': email.toLowerCase(),
@@ -92,156 +92,102 @@ class _CRMCustomerProfilePageState extends State<CRMCustomerProfilePage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final t = GoogleFonts.urbanistTextTheme(Theme.of(context).textTheme);
+  Future<void> _goToVehicleDetails() async {
+    final qs = await FirebaseFirestore.instance
+        .collection('vehicles')
+        .where('customerId', isEqualTo: widget.customerId)
+        .get();
 
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        backgroundColor: AppColors.ghost,
-        appBar: AppBar(
-          backgroundColor: AppColors.richDimmBlue,
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: AppColors.floralWhite),
-            onPressed: () => Navigator.pop(context),
-          ),
-          title: const Text(
-            'Customer Profile',
-            style: TextStyle(
-              color: AppColors.floralWhite,
-              fontWeight: FontWeight.w700,
-              fontSize: 20,
-            ),
-          ),
-          centerTitle: false,
-          elevation: 2,
-        ),
-        body: StreamBuilder<Customer>(
-          stream: _controller.watchCustomer(widget.customerId),
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (!snap.hasData) {
-              return const Center(child: Text('Customer not found'));
-            }
-            final customer = snap.data!;
-            // Keep form fields in sync with stream (only when values differ)
-            if (_nameCtrl.text != customer.name) _nameCtrl.text = customer.name;
-            if (_phoneCtrl.text != customer.phone)
-              _phoneCtrl.text = customer.phone;
-            if (_emailCtrl.text != customer.email)
-              _emailCtrl.text = customer.email;
-            _gender ??= (customer.gender.isEmpty ? null : customer.gender);
+    if (!mounted) return;
 
-            return SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 40),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Name
-                    TextFormField(
-                      controller: _nameCtrl,
-                      decoration: _fieldDecoration('Name'),
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 10),
+    if (qs.docs.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No vehicles for this customer.')),
+      );
+      return;
+    }
 
-                    // Phone
-                    TextFormField(
-                      controller: _phoneCtrl,
-                      decoration: _fieldDecoration('Phone Number'),
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 10),
+    if (qs.docs.length == 1) {
+      final vid = qs.docs.first.id;
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => VMVehicleDetailWidget(docId: vid)),
+      );
+      return;
+    }
 
-                    // Email
-                    TextFormField(
-                      controller: _emailCtrl,
-                      decoration: _fieldDecoration('Email Address'),
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Gender (styled, full-width, menu opens UNDER the field)
-                    _GenderFormField(
-                      value: _gender,
-                      onChanged: (v) => setState(() => _gender = v),
-                    ),
-                    const SizedBox(height: 18),
-
+    // Multiple vehicles → picker
+    final pickedId = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 8),
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.black12,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: const [
                     Text(
-                      'Registered Vehicle (Brand & Model)',
-                      style: t.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Vehicles list (brand • model • plate)
-                    StreamBuilder<List<Map<String, String>>>(
-                      stream: _controller.streamVehiclesForCustomer(
-                        widget.customerId,
-                      ),
-                      builder: (context, vsnap) {
-                        if (vsnap.connectionState == ConnectionState.waiting) {
-                          return _vehicleTile(t, 'Loading…');
-                        }
-                        final list = vsnap.data ?? const [];
-                        if (list.isEmpty) {
-                          return _vehicleTile(t, 'No vehicles registered.');
-                        }
-                        return Column(
-                          children: list.map((v) {
-                            final brand = v['brand'] ?? '';
-                            final model = v['model'] ?? '';
-                            final plate = v['plateNumber'] ?? '';
-                            final text = [
-                              if (brand.isNotEmpty) brand,
-                              if (model.isNotEmpty) model,
-                              if (plate.isNotEmpty) plate,
-                            ].join(' • ');
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: _vehicleTile(t, text),
-                            );
-                          }).toList(),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 56,
-                      child: ElevatedButton(
-                        onPressed: _save,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.imperialRed,
-                          foregroundColor: AppColors.floralWhite,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          elevation: 2,
-                        ),
-                        child: const Text(
-                          'Save Changes',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                      'Select a vehicle',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
-        ),
-      ),
+              const SizedBox(height: 6),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: qs.docs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final d = qs.docs[i];
+                    final data = d.data();
+                    final brand = (data['brand'] ?? '').toString();
+                    final model = (data['model'] ?? '').toString();
+                    final plate = (data['plateNumber'] ?? '').toString();
+                    final label = [
+                      if (brand.isNotEmpty) brand,
+                      if (model.isNotEmpty) model,
+                      if (plate.isNotEmpty) plate,
+                    ].join(' • ');
+                    return ListTile(
+                      title: Text(label.isEmpty ? d.id : label),
+                      onTap: () => Navigator.pop(context, d.id),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        );
+      },
     );
+
+    if (pickedId != null && mounted) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => VMVehicleDetailWidget(docId: pickedId),
+        ),
+      );
+    }
   }
 
   InputDecoration _fieldDecoration(String label) => InputDecoration(
@@ -275,14 +221,200 @@ class _CRMCustomerProfilePageState extends State<CRMCustomerProfilePage> {
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = GoogleFonts.urbanistTextTheme(Theme.of(context).textTheme);
+
+    return GestureDetector(
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Scaffold(
+        backgroundColor: AppColors.ghost,
+        appBar: AppBar(
+          backgroundColor: AppColors.richDimmBlue,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: AppColors.floralWhite),
+            onPressed: () => Navigator.pop(context),
+          ),
+          title: const Text(
+            'Customer Profile',
+            style: TextStyle(
+              color: AppColors.floralWhite,
+              fontWeight: FontWeight.w700,
+              fontSize: 20,
+            ),
+          ),
+          centerTitle: false,
+          elevation: 2,
+        ),
+        body: StreamBuilder<Customer>(
+          stream: _customerController.watchCustomer(widget.customerId),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (!snap.hasData) {
+              return const Center(child: Text('Customer not found'));
+            }
+            final customer = snap.data!;
+            if (_nameCtrl.text != customer.name) {
+              _nameCtrl.text = customer.name;
+            }
+            if (_phoneCtrl.text != customer.phone) {
+              _phoneCtrl.text = customer.phone;
+            }
+            if (_emailCtrl.text != customer.email) {
+              _emailCtrl.text = customer.email;
+            }
+            _gender ??= (customer.gender.isEmpty ? null : customer.gender);
+
+            return SafeArea(
+              child: SingleChildScrollView(
+                // move form further down
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 4),
+
+                    // Name
+                    TextFormField(
+                      controller: _nameCtrl,
+                      decoration: _fieldDecoration('Name'),
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Phone
+                    TextFormField(
+                      controller: _phoneCtrl,
+                      decoration: _fieldDecoration('Phone Number'),
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Email
+                    TextFormField(
+                      controller: _emailCtrl,
+                      decoration: _fieldDecoration('Email Address'),
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Gender
+                    _GenderFormField(
+                      value: _gender,
+                      onChanged: (v) => setState(() => _gender = v),
+                    ),
+                    const SizedBox(height: 22),
+
+                    // Title + Vehicle Details button (right)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Registered Vehicle (Brand & Model)',
+                            style: t.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 36,
+                          child: OutlinedButton(
+                            onPressed: _goToVehicleDetails,
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: AppColors.mediumGrey,
+                              side: const BorderSide(
+                                color: AppColors.mediumGrey,
+                                width: 1,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: const Text(
+                              'Vehicle Details',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+
+                    // Vehicles list (brand • model • plate)
+                    StreamBuilder<List<Map<String, String>>>(
+                      stream: _customerController.streamVehiclesForCustomer(
+                        widget.customerId,
+                      ),
+                      builder: (context, vsnap) {
+                        if (vsnap.connectionState == ConnectionState.waiting) {
+                          return _vehicleTile(t, 'Loading…');
+                        }
+                        final list = vsnap.data ?? const [];
+                        if (list.isEmpty) {
+                          return _vehicleTile(t, 'No vehicles registered.');
+                        }
+                        return Column(
+                          children: list.map((v) {
+                            final brand = v['brand'] ?? '';
+                            final model = v['model'] ?? '';
+                            final plate = v['plateNumber'] ?? '';
+                            final text = [
+                              if (brand.isNotEmpty) brand,
+                              if (model.isNotEmpty) model,
+                              if (plate.isNotEmpty) plate,
+                            ].join(' • ');
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _vehicleTile(t, text),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: ElevatedButton(
+                        onPressed: _save,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.imperialRed,
+                          foregroundColor: AppColors.floralWhite,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          elevation: 2,
+                        ),
+                        child: const Text(
+                          'Save Changes',
+                          style: TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
 
-/// Full-width form field that opens a tight popup menu directly *under* it.
-/// Looks like the other text fields, but behaves like your redesigned dropdown.
 class _GenderFormField extends StatefulWidget {
   const _GenderFormField({required this.value, required this.onChanged});
 
-  final String? value; // "Male", "Female", or null
+  final String? value;
   final ValueChanged<String> onChanged;
 
   @override
@@ -302,16 +434,13 @@ class _GenderFormFieldState extends State<_GenderFormField> {
       context: context,
       position: RelativeRect.fromLTRB(
         offset.dx,
-        offset.dy + size.height + 6, // open UNDER the field
+        offset.dy + size.height + 6,
         offset.dx + size.width,
         0,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       color: Colors.white,
-      constraints: BoxConstraints(
-        minWidth: size.width, // make popup same width as the field
-        maxWidth: size.width,
-      ),
+      constraints: BoxConstraints(minWidth: size.width, maxWidth: size.width),
       items: const [
         PopupMenuItem(value: 'Male', child: Text('Male')),
         PopupMenuItem(value: 'Female', child: Text('Female')),

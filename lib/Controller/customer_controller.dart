@@ -8,7 +8,6 @@ class CustomerController {
       .instance
       .collection('customers');
 
-  /// Validate + normalize map (ensures nameLower)
   Map<String, dynamic> _normalize(Map<String, dynamic> data) {
     final name = (data['name'] ?? '').toString().trim();
     final phone = (data['phone'] ?? '').toString().trim();
@@ -52,8 +51,6 @@ class CustomerController {
   }
 
   Future<void> deleteCustomer(String id) async => _col.doc(id).delete();
-
-  // ---- Streams / lookups -----------------------------------------------
 
   Stream<QuerySnapshot<Map<String, dynamic>>> getCustomersStream({
     String search = '',
@@ -99,7 +96,7 @@ class CustomerController {
     return _col.doc(id).snapshots().map((d) => Customer.fromDoc(d));
   }
 
-  /// Vehicles belonging to a customer (brand/model/plateNumber only)
+  /// Vehicles belonging to a customer
   Stream<List<Map<String, String>>> streamVehiclesForCustomer(
     String customerId,
   ) {
