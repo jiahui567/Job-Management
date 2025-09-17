@@ -13,6 +13,9 @@ import 'package:intl/intl.dart';
 import 'package:flutter_flow/Model/vehicleService_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../Controller/mechanics_controller.dart';
+import '../../Model/mechanics_model.dart';
+
 class VMAddServiceWidget extends StatefulWidget {
   final String vehicleId;
   const VMAddServiceWidget({super.key, required this.vehicleId});
@@ -42,6 +45,9 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   XFile? _pickedImage;
   List<Map<String, dynamic>> selectedItems = [];
   SparePartController sparePartController = SparePartController();
+  MechanicsController _mechCtrl = MechanicsController();
+  List<String?> _selectedMechanicId = [];
+  String? _selectedMechanicName;
   final double taxRate = 0.06;
 
   final _currency = NumberFormat.currency(symbol: '\RM');
@@ -137,7 +143,11 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
       );
 
       final file = _pickedImage == null ? null : File(_pickedImage!.path);
-
+      final mechanicIds = _selectedMechanicId
+          .whereType<String>()              // drop nulls
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
       await _serviceController.addService(
         service,
         attachment: file,
@@ -472,87 +482,8 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                   Row(
                                     mainAxisSize: MainAxisSize.max,
                                     children: [
-                                      Expanded(
-                                        child: TextFormField(
-                                          controller:_mechanicController,
-                                          autofocus: true,
-                                          textCapitalization: TextCapitalization.words,
-                                          textInputAction: TextInputAction.next,
-                                          obscureText: false,
-                                          decoration: InputDecoration(
-                                            hintText:
-                                            'Mechanic Name',
-                                            hintStyle: GoogleFonts.urbanist(
-                                              textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                                letterSpacing: 0.0,
-                                                color: Color(0xFFA7B1B5),
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            enabledBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color:Color(0xFFE0E3E7),
-                                                width: 2,
-                                              ),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            focusedBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0xFF4B39EF),
-                                                width: 2,
-                                              ),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            errorBorder: OutlineInputBorder(
-                                              borderSide: const BorderSide(
-                                                color: Color(0xFFEE4444), // visible red
-                                                width: 2,
-                                              ),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            focusedErrorBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
-                                                width: 1,
-                                              ),
-                                              borderRadius: BorderRadius.circular(8),
-                                            ),
-                                            filled: true,
-                                            fillColor: Color(0xFFF1F4F8),
-                                          ),
-                                          style: GoogleFonts.urbanist(
-                                            textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                                              letterSpacing: 0.0,
-                                              color: Colors.black,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          validator: (value) {
-                                            // Your own validator logic
-                                            if (value == null || value.isEmpty) {
-                                              return 'Please enter text';
-                                            }
-                                            return null;
-                                          },
-                                          inputFormatters: [
-                                            if (!(Platform.isAndroid || Platform.isIOS))
-                                              TextInputFormatter.withFunction((oldValue, newValue) {
-                                                String capitalized = newValue.text
-                                                    .split(' ')
-                                                    .map((word) => word.isEmpty
-                                                    ? word
-                                                    : word[0].toUpperCase() + word.substring(1))
-                                                    .join(' ');
-                                                return TextEditingValue(
-                                                  text: capitalized,
-                                                  selection: newValue.selection,
-                                                );
-                                              }),
-                                          ],
-                                        ),
-                                      ),
+
+
                                       const SizedBox(width:8),
                                       Expanded(
                                         child: TextFormField(
