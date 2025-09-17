@@ -41,14 +41,15 @@ class JobsController {
     return FirebaseFirestore.instance
         .collection('jobs')
         .where('jobStatus', isEqualTo: 'Pending')
-        .where('mechanicsId', isEqualTo: '')
         .snapshots()
-        .map(
-          (snapshot) => snapshot.docs.map((doc) {
-            final data = doc.data();
-            return Jobs.fromFirestore(data, doc.id);
-          }).toList(),
-        );
+        .map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
+        return Jobs.fromFirestore(data, doc.id);
+      }).where((job) {
+        return job.mechanicsId.isEmpty || job.mechanicsId.every((e) => e.trim().isEmpty);
+      }).toList();
+    });
   }
 
   Future<List<Jobs>> getJobsByMechanicOnce({
@@ -71,4 +72,5 @@ class JobsController {
         .toList();
     return jobs;
   }
+
 }

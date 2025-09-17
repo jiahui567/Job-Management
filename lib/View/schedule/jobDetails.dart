@@ -54,8 +54,10 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
                   'EEEE, dd MMMM yyyy, hh:mm a',
                 ).format(createdAt);
               }
-
-              _commentsController.text = remarks.isEmpty ? 'N/A' : remarks;
+              String formattedRemarks = remarks.isEmpty ? 'N/A' : remarks;
+              formattedRemarks = formattedRemarks[0].toUpperCase() +
+                  (formattedRemarks.length > 1 ? formattedRemarks.substring(1) : '');
+              _commentsController.text = formattedRemarks;
             });
           } else {
             setState(() {

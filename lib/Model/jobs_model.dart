@@ -8,7 +8,7 @@ class Jobs {
   final String jobStatus;
   final List<String> mechanicsId;
   final String serviceId;
-  final String? reassignNotes;
+  final String reassignNotes;
 
   final String? vehicleModel;
   final String? carPlate;
@@ -25,7 +25,7 @@ class Jobs {
     required this.mechanicsId,
     required this.serviceId,
     required this.title,
-    this.reassignNotes,
+    required this.reassignNotes,
     this.imageUrl,
     this.carPlate,
     this.jobType,

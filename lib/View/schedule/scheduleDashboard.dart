@@ -103,7 +103,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     ),
                     SizedBox(height: 20),
                     Text(
-                      'Pending Jobs',
+                      'Pending Assign Jobs',
                       style: GoogleFonts.notoSans(
                         color: Colors.black,
                         fontSize: 22,
@@ -298,8 +298,6 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     StreamBuilder<QuerySnapshot>(
                       stream: FirebaseFirestore.instance
                           .collection('jobs')
-                          .where('mechanicsId', isNotEqualTo: null)
-                          .where('mechanicsId', isNotEqualTo: '')
                           .snapshots(),
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
@@ -316,6 +314,12 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
 
                         final jobDocs = snapshot.data!.docs.where((jobDoc) {
                           final jobData = jobDoc.data() as Map<String, dynamic>;
+                          final mechanics = List<String>.from(jobData['mechanicsId'] ?? []);
+                          final hasMechanics =
+                              mechanics.isNotEmpty && mechanics.any((e) => e.trim().isNotEmpty);
+
+                          if (!hasMechanics) return false; // skip if no mechanic assigned
+
                           if (selectedStatus == 'All') return true;
                           return jobData['jobStatus'] == selectedStatus;
                         }).toList();

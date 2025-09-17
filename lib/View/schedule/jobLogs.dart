@@ -23,12 +23,14 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   List<String> _mechanicNames = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
+  final TextEditingController _jobDescController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
+    _fetchJobDescription();
     _initializeTimelineStages();
   }
 
@@ -81,11 +83,35 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     }
   }
 
-  Future<void> _updateStageChecked(
-    String stageTitle,
-    String key,
-    bool value,
-  ) async {
+  Future<void> _fetchJobDescription() async {
+    if (widget.job.serviceId.isEmpty) {
+      _jobDescController.text = 'N/A';
+      return;
+    }
+
+    final doc = await FirebaseFirestore.instance
+        .collection('services')
+        .doc(widget.job.serviceId)
+        .get();
+
+    if (doc.exists) {
+      final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
+      final formatted = remarks.isEmpty ? 'N/A' : remarks[0].toUpperCase() +
+          (remarks.length > 1 ? remarks.substring(1) : '');
+      setState(() {
+        _jobDescController.text = formatted;
+      });
+    } else {
+      setState(() {
+        _jobDescController.text = 'N/A';
+      });
+    }
+  }
+
+
+  Future<void> _updateStageChecked(String stageTitle,
+      String key,
+      bool value,) async {
     final docRef = FirebaseFirestore.instance
         .collection('jobs')
         .doc(widget.job.id);
@@ -179,11 +205,11 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
 
   Map<String, dynamic> getJobStatus() {
     bool allPending = timelineStages.every(
-      (stage) => stage['status'] == 'Pending',
+          (stage) => stage['status'] == 'Pending',
     );
     bool allDone = timelineStages.every((stage) => stage['status'] == 'Done');
     bool anyProgressing = timelineStages.any(
-      (stage) => stage['status'] == 'Progressing',
+          (stage) => stage['status'] == 'Progressing',
     );
 
     if (allDone) {
@@ -203,15 +229,18 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     return text
         .split(' ')
         .map(
-          (word) => word.isNotEmpty
-              ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}'
-              : '',
-        )
+          (word) =>
+      word.isNotEmpty
+          ? '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}'
+          : '',
+    )
         .join(' ');
   }
 
   @override
   Widget build(BuildContext context) {
+    final jobStatus = getJobStatus();
+
     return Scaffold(
       backgroundColor: colors["CulturedWhite2"],
       appBar: AppBar(
@@ -239,10 +268,11 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             // Job Details Card
             _buildJobDetailsCard(),
             const SizedBox(height: 16),
-            _buildReassignNotesCard(),
-            const SizedBox(height: 16),
-            // Reassign Job Card
-            _buildReassignCard(),
+            if (jobStatus['text'] != 'Done') ...[
+              _buildReassignNotesCard(),
+              const SizedBox(height: 16),
+              _buildReassignCard(),
+            ],
           ],
         ),
       ),
@@ -342,7 +372,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     // Sequential rules
     bool canProgress =
         stage['status'] != 'Done' &&
-        (index == 0 || timelineStages[index - 1]['status'] == 'Done');
+            (index == 0 || timelineStages[index - 1]['status'] == 'Done');
     bool canDone = stage['status'] == 'Progressing';
 
     return Padding(
@@ -404,36 +434,36 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               activeColor: colors["VibrantOrange"],
               onChanged: canProgress
                   ? (value) {
-                      setState(() {
-                        if (value!) {
-                          stage['status'] = 'Progressing';
-                          stage['timestamp'] = DateTime.now();
-                          _updateStageChecked(
-                            stage['title'],
-                            'Progressing',
-                            true,
-                          );
-                          _updateStageChecked(stage['title'], 'Done', false);
-                        } else {
-                          stage['status'] = 'Pending';
-                          // Don't set timestamp to null, preserve previous timestamp or assignDateTime
-                          if (index == 0) {
-                            stage['timestamp'] = widget.job.assignDateTime;
-                          } else {
-                            stage['timestamp'] =
-                                timelineStages[index - 1]['timestamp'] ??
-                                widget.job.assignDateTime;
-                          }
-                          _updateStageChecked(
-                            stage['title'],
-                            'Progressing',
-                            false,
-                          );
-                        }
-                        _updateOverallJobStatus();
-                      });
+                setState(() {
+                  if (value!) {
+                    stage['status'] = 'Progressing';
+                    stage['timestamp'] = DateTime.now();
+                    _updateStageChecked(
+                      stage['title'],
+                      'Progressing',
+                      true,
+                    );
+                    _updateStageChecked(stage['title'], 'Done', false);
+                  } else {
+                    stage['status'] = 'Pending';
+                    // Don't set timestamp to null, preserve previous timestamp or assignDateTime
+                    if (index == 0) {
+                      stage['timestamp'] = widget.job.assignDateTime;
+                    } else {
+                      stage['timestamp'] =
+                          timelineStages[index - 1]['timestamp'] ??
+                              widget.job.assignDateTime;
                     }
-                  // disabled if Done or previous task not done
+                    _updateStageChecked(
+                      stage['title'],
+                      'Progressing',
+                      false,
+                    );
+                  }
+                  _updateOverallJobStatus();
+                });
+              }
+              // disabled if Done or previous task not done
                   : null,
             ),
           ),
@@ -445,39 +475,39 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               activeColor: colors["VibrantGreen"],
               onChanged: canDone
                   ? (value) {
-                      setState(() {
-                        if (value!) {
-                          stage['status'] = 'Done';
-                          stage['timestamp'] = DateTime.now();
-                          _updateStageChecked(stage['title'], 'Done', true);
-                          _updateStageChecked(
-                            stage['title'],
-                            'Progressing',
-                            false,
-                          );
-                          // Activate next stage if exists
-                          if (index + 1 < timelineStages.length) {
-                            timelineStages[index + 1]['status'] = 'Pending';
-                            timelineStages[index + 1]['timestamp'] =
-                                stage['timestamp']; // keep timeline continuity
-                          }
-                          _updateOverallJobStatus();
-                        } else {
-                          stage['status'] = 'Progressing';
-                          // Preserve timestamp instead of null
-                          stage['timestamp'] =
-                              stage['timestamp'] ?? DateTime.now();
-                          _updateStageChecked(stage['title'], 'Done', false);
-                          _updateStageChecked(
-                            stage['title'],
-                            'Progressing',
-                            true,
-                          );
-                        }
-                        _updateOverallJobStatus();
-                      });
+                setState(() {
+                  if (value!) {
+                    stage['status'] = 'Done';
+                    stage['timestamp'] = DateTime.now();
+                    _updateStageChecked(stage['title'], 'Done', true);
+                    _updateStageChecked(
+                      stage['title'],
+                      'Progressing',
+                      false,
+                    );
+                    // Activate next stage if exists
+                    if (index + 1 < timelineStages.length) {
+                      timelineStages[index + 1]['status'] = 'Pending';
+                      timelineStages[index + 1]['timestamp'] =
+                      stage['timestamp']; // keep timeline continuity
                     }
-                  // disabled unless Progressing
+                    _updateOverallJobStatus();
+                  } else {
+                    stage['status'] = 'Progressing';
+                    // Preserve timestamp instead of null
+                    stage['timestamp'] =
+                        stage['timestamp'] ?? DateTime.now();
+                    _updateStageChecked(stage['title'], 'Done', false);
+                    _updateStageChecked(
+                      stage['title'],
+                      'Progressing',
+                      true,
+                    );
+                  }
+                  _updateOverallJobStatus();
+                });
+              }
+              // disabled unless Progressing
                   : null,
             ),
           ),
@@ -491,7 +521,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     if (timelineStages.every((s) => s['status'] == 'Done')) {
       newStatus = 'Done';
     } else if (timelineStages.any(
-      (s) => s['status'] == 'Done' || s['status'] == 'Progressing',
+          (s) => s['status'] == 'Done' || s['status'] == 'Progressing',
     )) {
       newStatus = 'Progressing';
     } else {
@@ -514,6 +544,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Row with title + button + badge
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -525,27 +556,58 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                     color: colors["CharcoalNavy"],
                   ),
                 ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: jobStatus['color'],
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    jobStatus['text'],
-                    style: GoogleFonts.urbanist(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Add Invoice button
+                    GestureDetector(
+                      onTap: () {
+                        // Navigate to AddInvoicePage
+                        // Navigator.of(context).push(
+                        //   MaterialPageRoute(
+                        //     builder: (context) => AddInvoicePage(
+                        //       jobId: widget.job.id,
+                        //     ),
+                        //   ),
+                        // );
+                      },
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        margin: const EdgeInsets.only(right: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.pinkAccent,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.note_add, color: Colors.white, size: 18),
+                      ),
                     ),
-                  ),
+
+                    // Status badge
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: jobStatus['color'],
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        jobStatus['text'],
+                        style: GoogleFonts.urbanist(
+                          color: Colors.white,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
+
+            const SizedBox(height: 4), // space between row and divider
             const Divider(height: 24, thickness: 1),
+
+            // Info sections
             _buildInfoSection(
               title: 'Vehicle Information',
               icon: Icons.directions_car,
@@ -562,6 +624,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       ),
     );
   }
+
 
   Widget _buildInfoSection({
     required String title,
@@ -630,6 +693,13 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
           widget.job.jobType != null ? toTitleCase(widget.job.jobType!) : 'N/A',
           jobStatus['color'],
         ),
+        _buildDetailRow(
+          Icons.description,
+          _jobDescController.text.isNotEmpty
+              ? _jobDescController.text
+              : 'N/A',
+          jobStatus['color'],
+        ),
         // Assigned Mechanic
         _buildDetailRow(
           Icons.engineering,
@@ -642,7 +712,8 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         _buildDetailRow(
           Icons.calendar_month,
           widget.job.assignDateTime != null
-              ? 'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a').format(widget.job.assignDateTime)}'
+              ? 'Date & Time Assigned: ${DateFormat('dd MMM yyyy, hh:mm a')
+              .format(widget.job.assignDateTime)}'
               : 'Date & Time Assigned: N/A',
           jobStatus['color'],
         ),
@@ -709,15 +780,15 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             _loadingNotes
                 ? Center(child: CircularProgressIndicator())
                 : Text(
-                    _existingReassignNotes.isNotEmpty
-                        ? _existingReassignNotes
-                        : 'No notes available',
-                    style: GoogleFonts.urbanist(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w400,
-                      color: colors["CharcoalNavy"],
-                    ),
-                  ),
+              _existingReassignNotes.isNotEmpty
+                  ? _existingReassignNotes
+                  : 'No notes available',
+              style: GoogleFonts.urbanist(
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                color: colors["CharcoalNavy"],
+              ),
+            ),
           ],
         ),
       ),
@@ -791,7 +862,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                             // make sure _selectedMechanics[index] is a validId
                             if (_selectedMechanics[index] != null &&
                                 !mechanicsList.any(
-                                  (m) => m.id == _selectedMechanics[index],
+                                      (m) => m.id == _selectedMechanics[index],
                                 )) {
                               _selectedMechanics[index] = null;
                             }
@@ -829,6 +900,36 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                   ),
                 );
               }),
+            ),
+
+            const SizedBox(height: 16),
+
+// New Reassign Notes Input
+            Text(
+              'New Reassign Notes',
+              style: GoogleFonts.urbanist(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: colors["CharcoalNavy"],
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesController,
+              maxLines: 3,
+              decoration: InputDecoration(
+                hintText: 'Enter notes here...',
+                filled: true,
+                fillColor: colors["CulturedWhite2"],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  borderSide: BorderSide(color: colors["GrayBlue"]!),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -936,33 +1037,57 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   Widget _buildUpdateButton() {
     return ElevatedButton(
       onPressed: () async {
-        // Validate if at least one mechanic is selected
-        if (_selectedMechanics.any((m) => m != null)) {
-          try {
-            // Update the job document in Firebase
-            await FirebaseFirestore.instance
-                .collection('jobs')
-                .doc(widget.job.id)
-                .update({
-                  'mechanicsId': _selectedMechanics
-                      .whereType<String>()
-                      .toList(),
-                  'assignDateTime': DateTime.now(),
-                  'reassignNotes': _notesController.text.trim(),
-                });
-
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Job reassigned successfully!')),
-            );
-            Navigator.of(context).pop();
-          } catch (e) {
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('Failed to update job: $e')));
-          }
-        } else {
+        // Check mechanic selection
+        if (!_selectedMechanics.any((m) => m != null)) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Please select at least one mechanic.')),
+            const SnackBar(
+                content: Text('Please select at least one mechanic.')),
+          );
+          return;
+        }
+
+        // Check notes input
+        if (_notesController.text
+            .trim()
+            .isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text('Please enter notes before updating.')),
+          );
+          return;
+        }
+
+        // Both mechanic and notes are valid
+        try {
+          final updatedNotes = _existingReassignNotes.isNotEmpty
+              ? '$_existingReassignNotes\n- ${_notesController.text
+              .trim()} (${DateFormat('dd MMM yyyy, hh:mm a').format(
+              DateTime.now())})'
+              : '- ${_notesController.text.trim()} (${DateFormat(
+              'dd MMM yyyy, hh:mm a').format(DateTime.now())})';
+          // Update Firebase
+          await FirebaseFirestore.instance
+              .collection('jobs')
+              .doc(widget.job.id)
+              .update({
+            'mechanicsId': _selectedMechanics.whereType<String>().toList(),
+            'assignDateTime': Timestamp.fromDate(DateTime.now()),
+            'reassignNotes': updatedNotes,
+          });
+
+          setState(() {
+            _existingReassignNotes = updatedNotes;
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Job reassigned successfully!')),
+          );
+
+          _notesController.clear();
+          Navigator.of(context).pop();
+        } catch (e) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to update job: $e')),
           );
         }
       },

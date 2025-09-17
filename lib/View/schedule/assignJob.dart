@@ -48,7 +48,11 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
     _vehicleModelController.text = widget.vehicleModel ?? '';
     _carPlateController.text = widget.carPlate ?? '';
     _jobTypeController.text = widget.jobType ?? '';
-    _jobDescriptionController.text = widget.jobDescription ?? '';
+    String desc = widget.jobDescription?.trim() ?? '';
+    if (desc.isNotEmpty) {
+      desc = desc[0].toUpperCase() + (desc.length > 1 ? desc.substring(1) : '');
+    }
+    _jobDescriptionController.text = desc;
 
     MechanicsController().getAllMechanics().then((list) {
       setState(() {
@@ -415,7 +419,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
     if (_selectedMechanics.any((id) => id == null)) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text('Please assign all mechanics')));
+      ).showSnackBar(SnackBar(content: Text('Please assign the mechanics')));
       return;
     }
 
@@ -428,10 +432,6 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
               _selectedMechanics.whereType<String>().toList(),
             ),
             'assignDateTime': DateTime.now(),
-            'vehicleModel': _vehicleModelController.text,
-            'carPlate': _carPlateController.text,
-            'jobType': _jobTypeController.text,
-            'jobDescription': _jobDescriptionController.text,
           });
 
       ScaffoldMessenger.of(
