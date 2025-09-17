@@ -120,49 +120,146 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   }
 
   Future<void> _submitRequest() async {
+    if (_submitting) return;
     setState(() => _submitting = true);
 
-    try {
-      for (var part in _parts) {
-        final qty = int.tryParse(part["qty"].text.trim()) ?? 0;
-        if (qty <= 0) continue;
+    // Collect validation errors and the valid payloads
+    final List<String> errors = [];
+    final List<SparePart> payload = [];
 
-        final sparePart = SparePart(
-          partName: part["name"].text.trim(),
-          partId: part["id"].text.trim().isEmpty
-              ? null
-              : part["id"].text.trim(),
-          category: part["category"] ?? "General",
-          unitType: part["unitType"] ?? "pcs",
-          quantity: qty,
-          description: part["desc"].text.trim(),
-          expectedDateNeeded: part["expectedDate"] ?? DateTime.now(),
+    // Normalized "today" without time for date comparison
+    final DateTime today = DateTime.now();
+    final DateTime todayDateOnly = DateTime(today.year, today.month, today.day);
+
+    for (int i = 0; i < _parts.length; i++) {
+      final part = _parts[i];
+
+      // Pull raw values from your controllers/maps
+      final String name      = (part["name"]?.text ?? "").trim();
+      final String id        = (part["id"]?.text ?? "").trim();
+      final String desc      = (part["desc"]?.text ?? "").trim();
+      final String unitType  = (part["unitType"] ?? "pcs").toString();
+      final String category  = (part["category"] ?? "General").toString();
+      final String qtyStr    = (part["qty"]?.text ?? "").trim();
+      final String costStr   = (part["price"]?.text ?? "").trim();
+      final String sellStr   = (part["sellPrice"]?.text ?? "").trim();
+      final String imgBase64 = (part["base64Image"] ?? "").toString();
+
+      // Try parses
+      final int?    qty       = int.tryParse(qtyStr);
+      final double? cost      = double.tryParse(costStr);
+      final double? sellPrice = double.tryParse(sellStr);
+
+      // expected date (nullable)
+      DateTime? expected = part["expectedDate"];
+      if (expected != null) {
+        expected = DateTime(expected.year, expected.month, expected.day);
+      }
+
+      // Row label for errors
+      String row = "Error";
+
+      // --- Validations ---
+      if (name.isEmpty) {
+        errors.add("$row: Part name is required.");
+      }
+      if (qty == null || qty <= 0) {
+        errors.add("$row: Quantity must be a positive whole number.");
+      }
+      if (cost == null || cost < 0) {
+        errors.add("$row: Cost must be a number ≥ 0.");
+      }
+      if (sellPrice == null || sellPrice < 0) {
+        errors.add("$row: Selling price must be a number ≥ 0.");
+      }
+      if (expected != null && expected.isBefore(todayDateOnly)) {
+        errors.add("$row: Expected date cannot be in the past.");
+      }
+      // Soft warning (doesn't block submission)
+      final bool warnBelowCost = (cost != null && sellPrice != null && sellPrice < cost);
+
+      // If this row failed any hard validations, skip building payload
+      final bool rowHasError = errors.any((e) => e.startsWith(row));
+      if (rowHasError) continue;
+
+      // Build SparePart model for valid row
+      payload.add(
+        SparePart(
+          partName: name,
+          partId: id.isEmpty ? null : id,
+          category: category,
+          unitType: unitType,
+          quantity: qty!, // safe—validated above
+          description: desc,
+          expectedDateNeeded: expected ?? today, // fallback to today
           requesterName: _requesterName ?? "Unknown User",
           department: _requesterDepartment ?? "N/A",
-          cost: double.tryParse(part["price"].text.trim()) ?? 0,
-          sellPrice: double.tryParse(part["sellPrice"].text.trim()) ?? 0,
+          cost: cost!,           // safe—validated above
+          sellPrice: sellPrice!, // safe—validated above
           requestedDate: DateTime.now(),
           requestId: _generateRequestId(),
-          imagePath: part["base64Image"] ?? "",
+          imagePath: imgBase64,
           urgency: _urgency ?? "Medium",
-        );
+        ),
+      );
 
-        await SparePartController().addSparePart(sparePart);
+      // You can optionally surface non-blocking warnings per row
+      if (warnBelowCost) {
+        // Collect as info (do not add to `errors` so it won't block)
+        debugPrint("$row: Warning – selling price is below cost.");
+      }
+    }
+
+    // Guard: at least one valid item to submit
+    if (payload.isEmpty) {
+      // If there are errors, show them; otherwise generic message
+      final String msg = errors.isNotEmpty
+          ? errors.take(6).join("\n") + (errors.length > 6 ? "\n…more" : "")
+          : "Please fill at least one row with valid values.";
+      if (!mounted) return;
+      await showDialog(
+        context: context,
+        builder: (_) => AlertDialog(
+          title: const Text("Fix the following"),
+          content: Text(msg),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text("OK")),
+          ],
+        ),
+      );
+      if (mounted) setState(() => _submitting = false);
+      return;
+    }
+
+    try {
+      // Persist all valid rows
+      final ctrl = SparePartController();
+      for (final sp in payload) {
+        await ctrl.addSparePart(sp);
       }
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("All parts submitted successfully")),
+        SnackBar(
+          content: Text(
+            errors.isEmpty
+                ? "Submitted ${payload.length} part(s) successfully."
+                : "Submitted ${payload.length} valid part(s). Some rows were skipped.",
+          ),
+        ),
       );
       Navigator.pop(context);
     } catch (e) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Error: $e")));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error while submitting: $e")),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
+
+
 
   Future<void> _pickDate(int index) async {
     final now = DateTime.now();

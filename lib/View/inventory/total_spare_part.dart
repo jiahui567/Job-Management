@@ -32,7 +32,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   late Future<void> _loadFuture;
   List<Map<String, dynamic>> _allParts = [];
   List<Map<String, dynamic>> _visibleParts = [];
-
+  String rm(num v) => 'RM ${v.toStringAsFixed(2)}';
   Future<List<Map<String, dynamic>>> _fetch(SparePartController controller) {
     switch (widget.filter) {
       case 'lowStock':
@@ -389,6 +389,13 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                       separatorBuilder: (_, __) => const SizedBox(height: 15),
                       itemBuilder: (context, index) {
                         final p = _visibleParts[index];
+                        final double cost = (p['cost'] is num)
+                            ? (p['cost'] as num).toDouble()
+                            : double.tryParse('${p['cost']}') ?? 0.0;
+
+                        final double sellPrice = (p['sellPrice'] is num)
+                            ? (p['sellPrice'] as num).toDouble()
+                            : double.tryParse('${p['sellPrice']}') ?? 0.0;
                         return _PartTile(
                           docId: p['id'] as String,
                           title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
@@ -403,6 +410,8 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                           lastRestocked: '',
                           imageUrl: (p['imagePath'] as String?) ?? '',
                           inStockColor: Colors.green,
+                          costPrice: cost,
+                          sellPrice: sellPrice,
                         );
                       },
                     );
@@ -428,6 +437,8 @@ class _PartTile extends StatelessWidget {
     required this.location,
     required this.lastRestocked,
     required this.imageUrl,
+    required this.costPrice,
+    required this.sellPrice,
     this.inStockColor = const Color(0xFF04A24C),
   });
   final String docId;
@@ -439,7 +450,8 @@ class _PartTile extends StatelessWidget {
   final String lastRestocked;
   final String imageUrl;
   final Color inStockColor;
-
+  final double costPrice;
+  final double sellPrice;
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -529,7 +541,26 @@ class _PartTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(children: [
+                        const Icon(Icons.price_change, size: 16, color: Color(0xFF384E58)),
+                        const SizedBox(width: 6),
+                        Text('Cost: RM $costPrice',
+                          style: GoogleFonts.notoSans(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF384E58)),
+                        ),
+                      ]),
+                      Row(children: [
+                        const Icon(Icons.sell, size: 16, color: Color(0xFF384E58)),
+                        const SizedBox(width: 6),
+                        Text('Sell: RM $sellPrice',
+                          style: GoogleFonts.notoSans(fontSize: 12, fontWeight: FontWeight.w700, color: const Color(0xFF384E58)),
+                        ),
+                      ]),
+                    ],
+                  ),
+                  const SizedBox(height:4),
                   Align(
                     alignment: Alignment.centerRight,
                     child: Column(
