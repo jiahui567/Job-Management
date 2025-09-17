@@ -32,7 +32,7 @@ class _MyAppState extends State<MyApp> {
     // Center(child: Text("Dashboard Page")),
     VehicleListWidget(),
     CRMCustomerListPage(),
-    Center(child: Text("Schedule Page")),
+    // ScheduleDashboard(),
     IVDashboardPage(),
     INVDashboardWidget(),
     LoginPage(),
