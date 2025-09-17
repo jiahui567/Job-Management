@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../Model/spare_part_model.dart';
 import '../../Controller/spare_part_controller.dart';
 import 'package:image_picker/image_picker.dart';
@@ -31,6 +32,8 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   Uint8List? _pickedBytes;   // for web preview/upload
   bool _uploadingImage = false;
   String? _imageUrl;
+  String? _requesterName;
+  String? _requesterDepartment;
   String? _category;
   final List<String> _categories = const [
     'Electrical',
@@ -50,10 +53,18 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   DateTime? _expectedDate;
   final DateFormat _dateFormat = DateFormat('MMM d, yyyy');
   String? _urgency;
+  Future<void> _loadRequesterInfo() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _requesterName = prefs.getString('email') ?? 'Unknown User';
+      _requesterDepartment = prefs.getString('department') ?? 'N/A';
+    });
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadRequesterInfo();
   }
 
   @override
@@ -1294,7 +1305,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                                   0,
                                                 ),
                                                 child: Text(
-                                                  'John Smith',
+                                                  _requesterName??"-",
                                                   style: GoogleFonts.urbanist(
                                                     textStyle: Theme.of(context)
                                                         .textTheme
@@ -1328,7 +1339,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Department',
+                                        "Department",
                                         style: GoogleFonts.urbanist(
                                           textStyle: Theme.of(context)
                                               .textTheme
@@ -1357,7 +1368,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                                             children: [
                                               Expanded(
                                                 child: Text(
-                                                  'Maintenance Engineering',
+                                                  _requesterDepartment ?? '-',
                                                   maxLines:1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: GoogleFonts.urbanist(

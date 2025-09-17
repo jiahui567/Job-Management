@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter_flow/View/inventory/spart_part_detail.dart';
+import 'package:flutter_flow/View/inventory/restock.dart';
+import 'package:flutter_flow/View/inventory/spare_part_detail.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -9,7 +10,8 @@ import '../../Controller/spare_part_controller.dart';
 import 'add_new_part.dart';
 
 class IVTotalSparePartWidget extends StatefulWidget {
-  const IVTotalSparePartWidget({super.key});
+  final String filter;
+  const IVTotalSparePartWidget({super.key,required this.filter});
 
   @override
   State<IVTotalSparePartWidget> createState() => _IVTotalSparePartWidgetState();
@@ -17,7 +19,17 @@ class IVTotalSparePartWidget extends StatefulWidget {
 
 class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
-  SparePartController sparePartController = SparePartController();
+  final sparePartController = SparePartController();
+  Future<List<Map<String, dynamic>>> _fetch(SparePartController controller) {
+    switch (widget.filter) {
+      case 'lowStock':
+        return controller.fetchLowStockParts();
+      case 'outOfStock':
+        return controller.fetchOutOfStockParts();
+      default:
+        return controller.fetchSpareParts();
+    }
+  }
   @override
   void initState() {
     super.initState();
@@ -30,6 +42,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
 
   @override
   Widget build(BuildContext context) {
+
     return Scaffold(
       key: scaffoldKey,
       backgroundColor: Color(0xFFF1F4F8),
@@ -212,7 +225,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                 //   itemBuilder: (context, index) =>  _PartTile(),
                 // ),
                 child: FutureBuilder<List<Map<String, dynamic>>>(
-                  future: sparePartController.fetchSpareParts(),
+                  future: _fetch(sparePartController),
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -232,6 +245,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                         final p = parts[index];
 
                         return _PartTile(
+                          docId:p['id'],
                           title:
                               (p['partName'] as String?)?.trim().isNotEmpty ==
                                   true
@@ -265,6 +279,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
 
 class _PartTile extends StatelessWidget {
   const _PartTile({
+    required this.docId,
     required this.title,
     required this.partId,
     required this.category,
@@ -274,7 +289,7 @@ class _PartTile extends StatelessWidget {
     required this.imageUrl,
     this.inStockColor = const Color(0xFF04A24C),
   });
-
+  final String docId;
   final String title;
   final String partId;
   final String category;
@@ -376,14 +391,33 @@ class _PartTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        Text(
-                          'In Stock: $quantity units',
-                          style: GoogleFonts.notoSans(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: inStockColor,
-                          ),
-                        ),
+                        if (quantity == 0)
+                          Text(
+                            'In Stock: $quantity units',
+                            style: GoogleFonts.notoSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.red,
+                            ),
+                          )
+                        else if (quantity > 0 && quantity < 10)
+                          Text(
+                            'In Stock: $quantity units',
+                            style: GoogleFonts.notoSans(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.orangeAccent,
+                            ),
+                          )
+                        else if (quantity >= 10)
+                            Text(
+                              'In Stock: $quantity units',
+                              style: GoogleFonts.notoSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.green,
+                              ),
+                            ),
                         Text(
                           'Location: $location',
                           style: GoogleFonts.urbanist(
@@ -424,7 +458,7 @@ class _PartTile extends StatelessWidget {
                                 ),
                                 onPressed: () {
                                   // TODO: navigate to details with the part id
-                                  Navigator.push(context, MaterialPageRoute(builder: (content)=>IVSparePartDetailsWidget() ));
+                                  Navigator.push(context, MaterialPageRoute(builder: (content)=>IVSparePartDetailsWidget(sparePartId:docId) ));
                                 },
                                 child: const Text(
                                   'Details',
@@ -449,7 +483,10 @@ class _PartTile extends StatelessWidget {
                                   elevation: 0,
                                 ),
                                 onPressed: () {
-                                  // TODO: navigate to restock with the part id
+                                  Navigator.push(
+                                      context,
+                                      MaterialPageRoute(builder: (context)=>IVRestockWidget(sparePartId: docId,))
+                                  );
                                 },
                                 child: const Text(
                                   'Restock',

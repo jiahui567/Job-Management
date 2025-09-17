@@ -84,4 +84,99 @@ class SparePartController {
       rethrow; // so the UI can show error
     }
   }
+
+  Future<Map<String, dynamic>?> fetchSparePartDetail(sparePartId) async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('spare_parts')
+          .doc(sparePartId)
+          .get();
+
+      if (!snap.exists) return null;
+      return snap.data();
+    } catch (e, st) {
+      debugPrint('[fetchSparePart] ERROR: $e\n$st');
+      return null;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchLowStockParts() async {
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('spare_parts')
+          .where('quantity', isGreaterThanOrEqualTo: 1)
+          .where('quantity', isLessThan: 10)
+          .get();
+
+      debugPrint('[fetchLowStockParts] docs: ${snap.size}');
+      for (final d in snap.docs) {
+        debugPrint('→ ${d.id} ${d.data()}');
+      }
+
+      return snap.docs.map((d) {
+        final data = d.data() as Map<String, dynamic>;
+        return {
+          'id': d.id,
+          'partName': data['partName'] ?? '',
+          'partId': data['partId'] ?? '',
+          'quantity': (data['quantity'] ?? 0),
+          'price': (data['price'] ?? 0).toDouble(),
+          'category': data['category'] ?? '',
+          'department': data['department'] ?? '',
+          'imageUrl': data['imageUrl'] ?? '',
+        };
+      }).toList();
+    } catch (e, st) {
+      debugPrint('[fetchLowStockParts] ERROR: $e\n$st');
+      rethrow;
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchOutOfStockParts() async {
+    final snap = await FirebaseFirestore.instance
+        .collection('spare_parts')
+        .where('quantity', isEqualTo: 0)
+        .get();
+
+    return snap.docs.map((d) => {
+      'id': d.id,
+      ...d.data(),
+    }).toList();
+  }
+
+  Future<void> restockSparePart({
+    required String docId,
+    required int quantityToAdd,
+    String? supplier,
+    String? warehouse,
+    String? notes,
+  }) async {
+    //TODO  need add into the stock, currently only direct update the value to what quantity
+    try {
+      await FirebaseFirestore.instance.runTransaction((tx) async {
+        final docRef = FirebaseFirestore.instance.collection('spare_parts').doc(docId);
+        final snapshot = await tx.get(docRef);
+
+        if (!snapshot.exists) {
+          throw Exception("Spare part not found");
+        }
+
+        final currentQty = (snapshot['quantity'] ?? 0) as int;
+
+        tx.update(docRef, {
+          'quantity': currentQty + quantityToAdd,
+          'lastRestocked': DateTime.now().toIso8601String(),
+          if (supplier != null) 'lastSupplier': supplier,
+          if (warehouse != null) 'lastWarehouse': warehouse,
+          if (notes != null && notes.isNotEmpty) 'lastNotes': notes,
+        });
+      });
+
+      debugPrint("✅ Restock success for $docId (+$quantityToAdd)");
+    } catch (e, st) {
+      debugPrint("❌ Restock failed: $e\n$st");
+      rethrow; // let UI show snackbar
+    }
+  }
+
 }

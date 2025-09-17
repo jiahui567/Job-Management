@@ -2,27 +2,31 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-
+import '../../Controller/spare_part_controller.dart';
+import 'package:flutter/services.dart';
 
 class IVRestockWidget extends StatefulWidget {
-  const IVRestockWidget({super.key});
+  final String sparePartId;
+  const IVRestockWidget({super.key,required this.sparePartId});
 
-  static String routeName = 'IV_Restock';
-  static String routePath = 'iVRestock';
 
   @override
   State<IVRestockWidget> createState() => _IVRestockWidgetState();
 }
 
 class _IVRestockWidgetState extends State<IVRestockWidget> {
-
+  final SparePartController _controller = SparePartController();
   final scaffoldKey = GlobalKey<ScaffoldState>();
   final _options = const ['Sakura Supplier', 'Honda Parts Co', 'AutoMax Supply'];
   String? _selected;
   final _optionsWarehouse = const ['Warehouse A', 'Warehouse B', 'Main Storage'];
   String? _selectedWarehouse;
+  final TextEditingController qtyController = TextEditingController();
+  final TextEditingController notesController = TextEditingController();
+
   @override
   void initState() {
+    qtyController.clear();
     super.initState();
   }
 
@@ -31,6 +35,36 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
     super.dispose();
   }
 
+  Future<void> _confirmRestock() async {
+    final qtyText = qtyController.text.trim();
+    final qtyToAdd = int.tryParse(qtyText);
+
+    if (qtyToAdd == null || qtyToAdd <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Please enter a valid quantity")),
+      );
+      return;
+    }
+
+    try {
+      await _controller.restockSparePart(
+        docId: widget.sparePartId,
+        quantityToAdd: qtyToAdd,
+        supplier: _selected,
+        warehouse: _selectedWarehouse,
+        notes: notesController.text,
+      );
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Stock updated successfully")),
+      );
+      Navigator.pop(context, true);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text("Error: $e")),
+      );
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -67,7 +101,6 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
               color: Color(0xFFF1F4F8),
             ),
           ),
-          actions: [],
           centerTitle: false,
           elevation: 0,
         ),
@@ -87,122 +120,148 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(height:16),
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: Color(0xFFF1F4F8),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Color(0xFF021036),
-                          width: 1,
-                        ),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.max,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.max,
-                              children: [
-                                Icon(
-                                  Icons.inventory_2_outlined,
-                                  color:Color(0xFF780C28),
-                                  size: 24,
-                                ),
-                                SizedBox(width:8),
-                                Text(
-                                  'Spare Part Info',
-                                  style:GoogleFonts.urbanist(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                    FutureBuilder(
+                      future: _controller.fetchSparePartDetail(widget.sparePartId),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (!snapshot.hasData || snapshot.data == null) {
+                          return const Center(child: Text("Part not found"));
+                        }
+                        final part = snapshot.data!;
+                        final partId = part['partId'];
+                        final qty = part['quantity'] as int;
+                        final category = part['category'];
+                        final location = part['location'];
+                        return Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: Color(0xFFF1F4F8),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Color(0xFF021036),
+                              width: 1.5,
                             ),
-                            Padding(
-                              padding:
-                              EdgeInsetsDirectional.fromSTEB(0, 12, 0, 0),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.max,
-                                mainAxisAlignment:
-                                MainAxisAlignment.spaceBetween,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SizedBox(height:8),
-                                  Row(
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.max,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.max,
+                                  children: [
+                                    Icon(
+                                      Icons.inventory_2_outlined,
+                                      color:Color(0xFF780C28),
+                                      size: 24,
+                                    ),
+                                    SizedBox(width:8),
+                                    Text(
+                                      'Spare Part Info',
+                                      style:GoogleFonts.urbanist(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Padding(
+                                  padding:
+                                  EdgeInsetsDirectional.fromSTEB(0, 12, 0, 0),
+                                  child: Column(
                                     mainAxisSize: MainAxisSize.max,
                                     mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(
-                                        'Code:',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFF57636C),
-                                        ),
-                                      ),
-                                      Text(
-                                        'BP-A1-010',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFFF1F4F8),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  SizedBox(height:8),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Current Stock:',
-                                          style: GoogleFonts.urbanist(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.w500,
-                                            letterSpacing: 0.0,
-                                            color: Color(0xFF57636C),
+                                      SizedBox(height:8),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Code:',
+                                            style: GoogleFonts.urbanist(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w500,
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFF57636C),
+                                            ),
+
                                           ),
-                                        ),
-                                      ),
-                                      SizedBox(width:4),
-                                      Padding(
-                                        padding: EdgeInsetsDirectional.fromSTEB(
-                                            8, 4, 8, 4),
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            color: Color(0xFFFFE0B3),
-                                            borderRadius:
-                                            BorderRadius.circular(12),
+                                          Text(partId, style: GoogleFonts.urbanist(
+                                              fontSize: 20,
+                                              color: Color(0xFF57636C),
+                                            )
                                           ),
-                                          child: Padding(
-                                            padding: EdgeInsets.all(8),
+                                        ],
+                                      ),
+                                      SizedBox(height:8),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Expanded(
                                             child: Text(
-                                              '⚠ Low Stock',
+                                              'Current Stock:',
                                               style: GoogleFonts.urbanist(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
+                                                fontSize: 20,
+                                                fontWeight: FontWeight.w500,
                                                 letterSpacing: 0.0,
-                                                color: Color(0xFFF8C000),
+                                                color: Color(0xFF57636C),
                                               ),
                                             ),
                                           ),
-                                        ),
+                                          if (qty == 0)
+                                            Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: BoxDecoration(
+                                                color: Colors.red[100],
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child:  Text('Out of Stock: $qty units',
+                                                  style: TextStyle(color: Colors.red, fontSize: 12)),
+                                            ),
+                                          if (qty > 0 && qty < 10)
+                                            Container(
+                                              padding: const EdgeInsets.all(6),
+                                              decoration: BoxDecoration(
+                                                color: Colors.orange[100],
+                                                borderRadius: BorderRadius.circular(12),
+                                              ),
+                                              child:  Text('⚠ Low Stock: $qty units',
+                                                  style:
+                                                  TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+                                            ),
+                                          Text('$qty units',
+                                              style: GoogleFonts.urbanist(
+                                                  fontSize: 20, color: Color(0xFF57636C))),
+                                          SizedBox(width:4),
+                                        ],
                                       ),
-                                      SizedBox(width:4),
+                                      SizedBox(height:8),
                                       Row(
                                         mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
                                         children: [
                                           Text(
-                                            '3 units',
+                                            'Location:',
+                                            style: GoogleFonts.urbanist(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w500,
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFF57636C),
+                                            ),
+                                          ),
+                                          Text(
+                                            //TODO need to add field "location" decide important or not
+                                            'Warehouse A',
                                             style: GoogleFonts.urbanist(
                                               fontSize: 20,
                                               fontWeight: FontWeight.w500,
@@ -212,66 +271,32 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                           ),
                                         ],
                                       ),
-                                    ],
-                                  ),
-                                  SizedBox(height:8),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Location:',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFF57636C),
-                                        ),
-                                      ),
-                                      Text(
-                                        'Warehouse A',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFF57636C),
-                                        ),
+                                      SizedBox(height:8),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.max,
+                                        mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Category:',
+                                            style: GoogleFonts.urbanist(
+                                              fontSize: 20,
+                                              fontWeight: FontWeight.w500,
+                                              letterSpacing: 0.0,
+                                              color: Color(0xFF57636C),
+                                            ),
+                                          ),
+                                          Text(category, style: GoogleFonts.urbanist(fontSize: 20,color: Color(0xFF57636C))),
+                                        ],
                                       ),
                                     ],
                                   ),
-                                  SizedBox(height:8),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.max,
-                                    mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'Category:',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFF57636C),
-                                        ),
-                                      ),
-                                      Text(
-                                        'Brake Components',
-                                        style: GoogleFonts.urbanist(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w500,
-                                          letterSpacing: 0.0,
-                                          color: Color(0xFF57636C),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
+                        );
+                      }
                     ),
                     SizedBox(height:16),
                     Container(
@@ -281,7 +306,7 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: Color(0xFF021036),
-                          width: 1,
+                          width: 1.5,
                         ),
                       ),
                       child: Padding(
@@ -322,8 +347,7 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                       padding: EdgeInsetsDirectional.fromSTEB(
                                           0, 8, 0, 0),
                                       child: TextFormField(
-                                        // controller: _model.textController1,
-                                        // focusNode: _model.textFieldFocusNode1,
+                                        controller: qtyController,
                                         autofocus: false,
                                         obscureText: false,
                                         decoration: InputDecoration(
@@ -379,6 +403,9 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                                           color: Color(0xFF57636C),
                                         ),
                                         keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -727,12 +754,10 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         ElevatedButton(
-                          onPressed: () {
-                            print('Button pressed ...');
-                          },
+                          onPressed: () {_confirmRestock();},
                           style: ElevatedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 24), // matches FFButtonOptions
-                            backgroundColor: const Color(0xFF2CA212), // green fill
+                            padding: const EdgeInsets.symmetric(horizontal: 24),
+                            backgroundColor: const Color(0xFF2CA212),
                             elevation: 2,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -744,7 +769,7 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
                           ),
                           child: Text(
                             'Confirm Restock',
-                            style: GoogleFonts.urbanist( // or .notoSans depending on your theme
+                            style: GoogleFonts.urbanist(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,

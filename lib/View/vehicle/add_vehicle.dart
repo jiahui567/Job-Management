@@ -8,7 +8,9 @@ import 'package:provider/provider.dart';
 import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../Controller/vehicle_controller.dart';
-
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:image_picker/image_picker.dart';
 class VMAddVehicleWidget extends StatefulWidget {
   const VMAddVehicleWidget({super.key});
 
@@ -34,6 +36,9 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
   final vehicleService = VehicleService();
   final CustomerController _customerService = CustomerController();
   String? _selectedFuelType;
+  final ImagePicker _picker = ImagePicker();
+  XFile? _pickedImage;
+  String? _base64Image;
   @override
   void initState() {
     super.initState();
@@ -92,7 +97,16 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
       },
     );
   }
-
+  Future<void> _pickImage() async {
+    final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
+    if (image != null) {
+      final bytes = await image.readAsBytes();
+      setState(() {
+        _pickedImage = image;
+        _base64Image = base64Encode(bytes);
+      });
+    }
+  }
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
@@ -1216,6 +1230,46 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                             ],
                           ),
                           SizedBox(height:20),
+                          Text(
+                            'Vehicle Photo',
+                            style: GoogleFonts.urbanist(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black,
+                            ),
+                          ),
+                          SizedBox(height: 8),
+                          InkWell(
+                            onTap: _pickImage,
+                            child: Container(
+                              height: 150,
+                              width: double.infinity,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFAF6F4),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFF021036), width: 1.5),
+                              ),
+                              child: _pickedImage == null
+                                  ? Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: const [
+                                  Icon(Icons.add_a_photo_outlined, size: 40, color: Colors.grey),
+                                  SizedBox(height: 8),
+                                  Text("Tap to upload photo"),
+                                ],
+                              )
+                                  : ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.file(
+                                  File(_pickedImage!.path),
+                                  fit: BoxFit.contain,
+                                  height:double.infinity,
+                                  width: double.infinity,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: 16),
                           Row(
                             mainAxisSize: MainAxisSize.max,
                             children: [
@@ -1255,6 +1309,28 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                 child: ElevatedButton.icon(
                                   onPressed: () async {
                                     try {
+                                      final plate = _plateController.text.trim();
+
+                                      if (plate.isEmpty) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('Please enter a plate number')),
+                                        );
+                                        return;
+                                      }
+
+                                      // 🔍 Check if plate already exists in Firestore
+                                      final existing = await FirebaseFirestore.instance
+                                          .collection('vehicles')
+                                          .where('plateNumber', isEqualTo: plate)
+                                          .limit(1)
+                                          .get();
+
+                                      if (existing.docs.isNotEmpty) {
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          const SnackBar(content: Text('This plate number already exists!')),
+                                        );
+                                        return; // stop here
+                                      }
                                       await vehicleService.addVehicle({
                                         'plateNumber': _plateController.text,
                                         'model': _vehicleModelController.text,
@@ -1267,6 +1343,7 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                         'vin': _vehicleVinController.text,
                                         'fuelType': _selectedFuelType ?? '',
                                         'customerId': _selectedCustomerId,
+                                        'photoBase64': _base64Image ?? '',
                                       });
                                       ScaffoldMessenger.of(context).showSnackBar(
                                         const SnackBar(content: Text('Vehicle added successfully!')),
