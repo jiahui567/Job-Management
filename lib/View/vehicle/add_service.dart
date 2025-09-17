@@ -35,7 +35,10 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   final TextEditingController _serviceRemarkController = TextEditingController();
   final TextEditingController _mechanicController = TextEditingController();
   final TextEditingController _nextServiceController = TextEditingController();
-
+  DateTime get _todayDateOnly {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
   XFile? _pickedImage;
   List<Map<String, dynamic>> selectedItems = [];
   SparePartController sparePartController = SparePartController();
@@ -206,8 +209,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                   child: SingleChildScrollView(
                     child: Form(
                       key: _formKey,
-                      autovalidateMode: AutovalidateMode.disabled,
-                      child: Column(
+                      autovalidateMode: AutovalidateMode.onUserInteraction,                      child: Column(
                         mainAxisSize: MainAxisSize.max,
                         children: [
                           SizedBox(height:16),
@@ -220,6 +222,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                 color: Color(0xFF021036),
                                 width:2
                               ),
+
                             ),
                             child: Padding(
                               padding: EdgeInsets.all(16),
@@ -271,8 +274,8 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       errorBorder: OutlineInputBorder(
-                                        borderSide: BorderSide(
-                                          color: Color(0x00000000),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFFEE4444), // visible red
                                           width: 2,
                                         ),
                                         borderRadius: BorderRadius.circular(8),
@@ -327,11 +330,20 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
 
                                           readOnly: true, // Prevent manual typing
                                           onTap: () async {
+                                            final today = _todayDateOnly;
+                                            final initial = (_serviceDate != null && !_serviceDate!.isBefore(today))
+                                                ? _serviceDate!
+                                                : today;
+
                                             final picked = await showDatePicker(
                                               context: context,
-                                              initialDate: DateTime.now(),
-                                              firstDate: DateTime(2000),
+                                              initialDate: initial,
+                                              firstDate: today,
                                               lastDate: DateTime(2100),
+                                              selectableDayPredicate: (day) {
+                                                final d = DateTime(day.year, day.month, day.day);
+                                                return !d.isBefore(today);
+                                              },
                                             );
                                             if (picked != null) {
                                               _serviceDate = picked;
@@ -414,12 +426,11 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                               BorderRadius.circular(8),
                                             ),
                                             errorBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
+                                              borderSide: const BorderSide(
+                                                color: Color(0xFFEE4444), // visible red
                                                 width: 2,
                                               ),
-                                              borderRadius:
-                                              BorderRadius.circular(8),
+                                              borderRadius: BorderRadius.circular(8),
                                             ),
                                             focusedErrorBorder:
                                             OutlineInputBorder(
@@ -494,8 +505,8 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                               borderRadius: BorderRadius.circular(8),
                                             ),
                                             errorBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
+                                              borderSide: const BorderSide(
+                                                color: Color(0xFFEE4444), // visible red
                                                 width: 2,
                                               ),
                                               borderRadius: BorderRadius.circular(8),
@@ -575,12 +586,11 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                               BorderRadius.circular(8),
                                             ),
                                             errorBorder: OutlineInputBorder(
-                                              borderSide: BorderSide(
-                                                color: Color(0x00000000),
+                                              borderSide: const BorderSide(
+                                                color: Color(0xFFEE4444), // visible red
                                                 width: 2,
                                               ),
-                                              borderRadius:
-                                              BorderRadius.circular(8),
+                                              borderRadius: BorderRadius.circular(8),
                                             ),
                                             focusedErrorBorder:
                                             OutlineInputBorder(
@@ -606,6 +616,18 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                           inputFormatters: [
                                             FilteringTextInputFormatter.digitsOnly,
                                           ],
+                                          validator: (v) {
+                                            if (v == null || v.trim().isEmpty) return 'Next service is required';
+                                            final next = int.tryParse(v.trim());
+                                            if (next == null || next < 0) return 'Enter a valid non-negative number';
+
+                                            final curText = _mileageController.text.trim();
+                                            final cur = int.tryParse(curText);
+                                            if (cur == null) return 'Enter a valid current mileage';
+
+                                            if (next <= cur) return 'Next service must be greater than current mileage ($cur KM)';
+                                            return null;
+                                          },
                                         ),
                                       ),
                                     ],
@@ -1133,8 +1155,8 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       errorBorder: OutlineInputBorder(
-                                        borderSide: BorderSide(
-                                          color: Color(0x00000000),
+                                        borderSide: const BorderSide(
+                                          color: Color(0xFF000000), // visible red
                                           width: 2,
                                         ),
                                         borderRadius: BorderRadius.circular(8),
@@ -1160,13 +1182,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                     maxLines: 4,
                                     minLines: 3,
                                     keyboardType: TextInputType.multiline,
-                                    validator: (value) {
-                                      // Your own validator logic
-                                      if (value == null || value.isEmpty) {
-                                        return 'Please enter text';
-                                      }
-                                      return null;
-                                    },
+
                                     inputFormatters: [
                                       if (!(Platform.isAndroid || Platform.isIOS))
                                         TextInputFormatter.withFunction((oldValue, newValue) {
