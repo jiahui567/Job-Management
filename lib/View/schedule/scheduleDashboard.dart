@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import '../../Controller/jobs_controller.dart';
 import '../../Model/jobs_model.dart';
 import 'assignJob.dart';
@@ -195,13 +196,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       job.assignDateTime,
                                     );
 
-                                    final formattedTime = assignTime.format(
-                                      context,
-                                    );
-                                    // automatically adds AM/PM
-
-                                    final formattedDate =
-                                        '${job.assignDateTime.day}/${job.assignDateTime.month}/${job.assignDateTime.year} || $formattedTime';
+                                    final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
 
                                     final vehicleDisplay = '$brand $model';
                                     final jobWithDetails = job.copyWith(
@@ -209,8 +204,13 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleModel: vehicleDisplay,
                                       carPlate: plateNumber,
                                       jobType: serviceType,
-                                      reportedDateTime: job.assignDateTime,
+                                      reportedDateTime: serviceDate ?? job.reportedDateTime,
                                     );
+
+                                    final formattedDate = jobWithDetails.reportedDateTime != null
+                                        ? DateFormat('dd/MM/yyyy || hh:mm a').format(jobWithDetails.reportedDateTime!)
+                                        : 'N/A';
+
 
                                     return Padding(
                                       padding: const EdgeInsets.only(

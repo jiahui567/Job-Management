@@ -44,13 +44,6 @@ class Jobs {
     String? title,
     String? imageUrl,
   }) {
-    DateTime? reportedDateTime;
-
-    // If the service info exists inside the job snapshot
-    if (data['service'] != null && data['service']['created_at'] != null) {
-      reportedDateTime = (data['service']['created_at'] as Timestamp).toDate();
-    }
-
     Map<String, Map<String, bool>>? stageCheckedMap;
     if (data['stageChecked'] != null) {
       stageCheckedMap = (data['stageChecked'] as Map<String, dynamic>).map((
@@ -88,7 +81,7 @@ class Jobs {
       // carPlate: data['carPlate'],
       // jobType: data['jobType'],
       // jobDescription: null,
-      reportedDateTime: reportedDateTime,
+      reportedDateTime: null,
       title: title ?? '-',
       imageUrl: imageUrl,
       reassignNotes: data['reassignNotes'],

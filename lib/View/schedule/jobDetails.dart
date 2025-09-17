@@ -44,31 +44,29 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
         .then((doc) {
           if (doc.exists) {
             final data = doc.data()!;
-            final createdAt = (data['created_at'] as Timestamp?)?.toDate();
+            final serviceDate = (data['serviceDate'] as Timestamp?)?.toDate();
             final remarks = data['remarks']?.toString().trim() ?? 'N/A';
 
             setState(() {
-              // Only overwrite if createdAt exists, otherwise keep initialReported
-              if (createdAt != null) {
+              if (serviceDate != null) {
                 _reportedController.text = DateFormat(
                   'EEEE, dd MMMM yyyy, hh:mm a',
-                ).format(createdAt);
+                ).format(serviceDate);
+              } else {
+                _reportedController.text = 'N/A';
               }
-              String formattedRemarks = remarks.isEmpty ? 'N/A' : remarks;
-              formattedRemarks =
-                  formattedRemarks[0].toUpperCase() +
-                  (formattedRemarks.length > 1
-                      ? formattedRemarks.substring(1)
-                      : '');
+
+              String formattedRemarks =
+              remarks.isEmpty ? 'N/A' : remarks[0].toUpperCase() + remarks.substring(1);
               _commentsController.text = formattedRemarks;
             });
           } else {
             setState(() {
-              // Keep the initialReported, don't overwrite with 'N/A'
+              _reportedController.text = 'N/A';
               _commentsController.text = 'N/A';
             });
           }
-        });
+    });
   }
 
   @override
