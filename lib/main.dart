@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/cms/add_customer.dart';
 import 'View/inventory/add_new_part.dart';
+import 'View/invoice/inv_dashboard.dart';
 import 'View/vehicle/vehicle_list.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -31,8 +32,8 @@ class _MyAppState extends State<MyApp> {
     VehicleListWidget(),
     AddCustomerPage(),
     Center(child: Text("Schedule Page")),
-    IVDashboardPage(),
-    Center(child: Text("Invoice Page")),
+    Center(child: Text("Inventory Page")),
+    INVDashboardWidget(),
     LoginPage(),
   ];
 
