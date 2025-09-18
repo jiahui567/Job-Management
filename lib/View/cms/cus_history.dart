@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-import 'add_cus_history_sheet.dart';   // 新增记录的 bottom sheet
-import 'edit_cus_history_sheet.dart';  // ⬅ 新增：编辑记录的 bottom sheet
+import 'add_cus_history_sheet.dart';
+import 'edit_cus_history_sheet.dart';
 
 class AppColors {
   static const culturedWhite1 = Color(0xFFF3F3F3);
@@ -47,23 +47,22 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
           .doc(widget.customerId)
           .snapshots();
 
-  // 取该客户的 communication，客户端按 createdAt desc 排序
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> get _history =>
       FirebaseFirestore.instance
           .collection('communication')
           .where('customerId', isEqualTo: widget.customerId)
           .snapshots()
           .map((snap) {
-        final docs = snap.docs.toList();
-        docs.sort((a, b) {
-          final at = a.data()['createdAt'];
-          final bt = b.data()['createdAt'];
-          final ad = (at is Timestamp) ? at.toDate() : DateTime(1970);
-          final bd = (bt is Timestamp) ? bt.toDate() : DateTime(1970);
-          return bd.compareTo(ad);
-        });
-        return docs;
-      });
+            final docs = snap.docs.toList();
+            docs.sort((a, b) {
+              final at = a.data()['createdAt'];
+              final bt = b.data()['createdAt'];
+              final ad = (at is Timestamp) ? at.toDate() : DateTime(1970);
+              final bd = (bt is Timestamp) ? bt.toDate() : DateTime(1970);
+              return bd.compareTo(ad);
+            });
+            return docs;
+          });
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +127,6 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
             child: Column(
               children: [
-                // 顶部客户信息 + 最近一次交互（来自 communication.createdAt）
                 StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
                   stream: _customerDoc,
                   builder: (context, snap) {
@@ -138,7 +136,8 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
                     final email = (d['email'] ?? '').toString();
 
                     return StreamBuilder<
-                        List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                      List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                    >(
                       stream: _history,
                       builder: (context, hsnap) {
                         DateTime? last;
@@ -159,9 +158,7 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
                                 offset: Offset(0, 2),
                               ),
                             ],
-                            border: Border.all(
-                              color: AppColors.grayBlue.withOpacity(.4),
-                            ),
+                            border: Border.all(color: AppColors.mediumGrey),
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(16),
@@ -231,9 +228,9 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
 
                 const SizedBox(height: 16),
 
-                // 列表 / 空状态
                 StreamBuilder<
-                    List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+                  List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                >(
                   stream: _history,
                   builder: (context, snap) {
                     if (snap.connectionState == ConnectionState.waiting) {
@@ -268,18 +265,21 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
                         final doc = docs[i];
                         final m = doc.data();
                         final ts = m['createdAt'];
-                        final dateLabel =
-                        (ts is Timestamp) ? _fmt(ts.toDate()) : '—';
-                        final serviceType =
-                        (m['serviceType'] ?? '').toString().trim();
-                        final staffName =
-                        (m['staffName'] ?? '').toString().trim();
-                        final method =
-                        (m['communicationMethod'] ?? m['channel'] ?? '')
+                        final dateLabel = (ts is Timestamp)
+                            ? _fmt(ts.toDate())
+                            : '—';
+                        final serviceType = (m['serviceType'] ?? '')
                             .toString()
                             .trim();
-                        final notes =
-                        (m['description'] ?? m['notes'] ?? '').toString();
+                        final staffName = (m['staffName'] ?? '')
+                            .toString()
+                            .trim();
+                        final method =
+                            (m['communicationMethod'] ?? m['channel'] ?? '')
+                                .toString()
+                                .trim();
+                        final notes = (m['description'] ?? m['notes'] ?? '')
+                            .toString();
 
                         return _HistoryCard(
                           dateLabel: dateLabel,
@@ -287,16 +287,15 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
                           staffName: staffName.isEmpty ? '—' : staffName,
                           channelIcon: _iconForChannel(method),
                           notes: notes,
-                          // ⬇️ 这里是“编辑”按钮的动作：打开编辑表单
                           onEdit: () async {
-                            final updated =
-                            await showModalBottomSheet<bool>(
+                            final updated = await showModalBottomSheet<bool>(
                               context: context,
                               isScrollControlled: true,
                               useSafeArea: true,
                               shape: const RoundedRectangleBorder(
                                 borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(16)),
+                                  top: Radius.circular(16),
+                                ),
                               ),
                               builder: (_) => CRMEditHistorySheet(
                                 customerId: widget.customerId,
@@ -306,14 +305,16 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
                                   'staffName': m['staffName'],
                                   'serviceType': m['serviceType'],
                                   'communicationMethod':
-                                  m['communicationMethod'] ?? m['channel'],
+                                      m['communicationMethod'] ?? m['channel'],
                                   'description': m['description'] ?? m['notes'],
                                 },
                               ),
                             );
                             if (updated == true && mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Record updated.')),
+                                const SnackBar(
+                                  content: Text('Record updated.'),
+                                ),
                               );
                             }
                           },
@@ -332,7 +333,18 @@ class _CRMCustomerHistoryPageState extends State<CRMCustomerHistoryPage> {
 
   String _fmt(DateTime dt) {
     const months = [
-      'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     final m = months[dt.month - 1];
     final d = dt.day.toString().padLeft(2, '0');
@@ -408,7 +420,6 @@ class _HistoryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 顶部：日期 + 服务类型 Chip
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -455,7 +466,7 @@ class _HistoryCard extends StatelessWidget {
               const SizedBox(height: 10),
               Container(
                 decoration: BoxDecoration(
-                  color: AppColors.grayBlue.withOpacity(.18),
+                  color: AppColors.grayBlue.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 padding: const EdgeInsets.all(10),
@@ -467,15 +478,13 @@ class _HistoryCard extends StatelessWidget {
               ),
             ],
 
-            // —— 这里是 Edit 按钮（右下角） ——
             const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 IconButton(
                   tooltip: 'Edit',
-                  icon: const Icon(Icons.edit,
-                      size: 20, color: Colors.black54),
+                  icon: const Icon(Icons.edit, size: 20, color: Colors.black54),
                   onPressed: onEdit,
                 ),
               ],

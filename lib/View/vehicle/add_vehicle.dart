@@ -905,6 +905,8 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                               selection: newValue.selection,
                                             );
                                           }),
+                                        FilteringTextInputFormatter.deny(
+                                            RegExp(r'\s')),
                                       ],
                                     ),
                                     SizedBox(height:8),
@@ -922,7 +924,7 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                         children: [
                                           SizedBox(height:8),
                                           Text(
-                                            'Next Service Mileage',
+                                            'Mileage',
                                             style: GoogleFonts.notoSans(
                                               textStyle: Theme.of(context).textTheme.headlineMedium?.copyWith(
                                                 letterSpacing: 0.0,

@@ -179,7 +179,6 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
       _parts[index].imageBase64 = null;
     });
   }
-
   bool _validateAllParts() {
     for (var i = 0; i < _parts.length; i++) {
       final form = _parts[i].formKey.currentState;
@@ -473,7 +472,9 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          initialValue: value,
+
+          value: value,
+
           validator: (v) {
             if (v == null) {
               final normalized = label.replaceAll('*', '').trim().toLowerCase();
@@ -682,19 +683,20 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                 return null;
               },
             ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Part ID / Number *',
-              hint: 'Enter unique identifier',
-              controller: entry.partId,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Part ID is required';
-                if (!RegExp(r'^[A-Za-z0-9\-_.]+$').hasMatch(v.trim())) {
-                  return 'Use letters, numbers, hyphen or underscore';
-                }
-                return null;
-              },
-            ),
+
+            // const SizedBox(height: 16),
+            // _buildTextField(
+            //   label: 'Part ID / Number *',
+            //   hint: 'Enter unique identifier',
+            //   controller: entry.partId,
+            //   validator: (v) {
+            //     if (v == null || v.trim().isEmpty) return 'Part ID is required';
+            //     if (!RegExp(r'^[A-Za-z0-9\-_.]+$').hasMatch(v.trim())) {
+            //       return 'Use letters, numbers, hyphen or underscore';
+            //     }
+            //     return null;
+            //   },
+            //
             const SizedBox(height: 16),
             _buildDropdown(
               label: 'Category *',
@@ -704,14 +706,15 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
               onChanged: (val) => setState(() => entry.category = val),
             ),
             const SizedBox(height: 16),
-            _buildDropdown(
-              label: 'Unit Type *',
-              hint: 'Select unit type',
-              value: entry.unitType,
-              items: _unitTypes,
-              onChanged: (val) => setState(() => entry.unitType = val),
-            ),
-            const SizedBox(height: 16),
+
+            // _buildDropdown(
+            //   label: 'Unit Type *',
+            //   hint: 'Select unit type',
+            //   value: entry.unitType,
+            //   items: _unitTypes,
+            //   onChanged: (val) => setState(() => entry.unitType = val),
+            // ),
+            // const SizedBox(height: 16),
             _buildTextField(
               label: 'Description *',
               hint: 'Describe the part and its purpose',
@@ -975,6 +978,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                         ),
                       ),
                     ],
+
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -1025,7 +1029,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                         onPressed: _resetCurrentPart,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size.fromHeight(48),
-                          side: const BorderSide(color: Color(0xFFE0E3E7), width: 1.2),
+                          side: const BorderSide(color: Color(0xFFA7B1B5), width: 1.2),
                           foregroundColor: const Color(0xFF021036),
                         ),
                         child: const Text('Reset Current Part'),

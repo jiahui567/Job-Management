@@ -2,23 +2,23 @@ import 'package:flutter/material.dart';
 import '../../Controller/customer_controller.dart';
 
 class AppColors {
-  static const culturedWhite1 = Color(0xFFF3F3F3); // Cultured White 1
-  static const grayBlue = Color(0xFFA7B1B5);       // Gray Blue
-  static const imperialRed = Color(0xFFCB3E49);    // Imperial Red
-  static const richTealBlue = Color(0xFF08415A);   // Rich Teal Blue
-  static const charcoalNavy = Color(0xFF233D4A);   // Charcoal Navy
-  static const culturedWhite2 = Color(0xFFE9E8E9); // Cultured White 2
-  static const ghost = Color(0xFFEFECEC);          // Ghost
-  static const steelTeal = Color(0xFF305D72);      // Steel Teal
-  static const darkCyanBlue = Color(0xFF174B64);   // Dark Cyan Blue
-  static const floralWhite = Color(0xFFFAF6F4);    // Floral White
-  static const darkDimmRed = Color(0xFF780C28);    // Dark Dimm Red
-  static const vibrantRed = Color(0xFFB60000);     // Vibrant Red
-  static const vibrantOrange = Color(0xFFFF8500);  // Vibrant Orange
-  static const vibrantGreen = Color(0xFF2CA212);   // Vibrant Green
-  static const pureRed = Color(0xFFFF0000);        // Pure Red
-  static const mediumGrey = Color(0xFF969A9E);     // Medium Grey
-  static const richDimmBlue = Color(0xFF021036);   // Rich Dimm Blue
+  static const culturedWhite1 = Color(0xFFF3F3F3);
+  static const grayBlue = Color(0xFFA7B1B5);
+  static const imperialRed = Color(0xFFCB3E49);
+  static const richTealBlue = Color(0xFF08415A);
+  static const charcoalNavy = Color(0xFF233D4A);
+  static const culturedWhite2 = Color(0xFFE9E8E9);
+  static const ghost = Color(0xFFEFECEC);
+  static const steelTeal = Color(0xFF305D72);
+  static const darkCyanBlue = Color(0xFF174B64);
+  static const floralWhite = Color(0xFFFAF6F4);
+  static const darkDimmRed = Color(0xFF780C28);
+  static const vibrantRed = Color(0xFFB60000);
+  static const vibrantOrange = Color(0xFFFF8500);
+  static const vibrantGreen = Color(0xFF2CA212);
+  static const pureRed = Color(0xFFFF0000);
+  static const mediumGrey = Color(0xFF969A9E);
+  static const richDimmBlue = Color(0xFF021036);
 }
 
 class AddCustomerPage extends StatefulWidget {
@@ -35,7 +35,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
   final _emailController = TextEditingController();
   String? _gender;
 
-  final CustomerController _customer = CustomerController();
+  final CustomerController _customerController = CustomerController();
   bool _saving = false;
 
   @override
@@ -46,7 +46,6 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
     super.dispose();
   }
 
-  // —— Validation helpers
   String? _validateRequired(String? v, String label) {
     if (v == null || v.trim().isEmpty) return 'Please enter $label';
     return null;
@@ -72,39 +71,32 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
   Future<void> _saveCustomer() async {
     FocusScope.of(context).unfocus();
 
-    if (!_formKey.currentState!.validate() || _gender == null) {
-      if (_gender == null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Please select gender')));
-      }
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     setState(() => _saving = true);
     try {
-      await _customer.addCustomer({
+      await _customerController.addCustomer({
         'name': _nameController.text.trim(),
         'phone': _phoneController.text.trim(),
         'email': _emailController.text.trim(),
         'gender': _gender,
-        // photoUrl intentionally omitted
       });
 
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Customer added successfully')),
       );
-      Navigator.pop(context); // go back to list
+      Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Failed to add customer: $e')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to add customer: $e')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  // —— FlutterFlow-like input decoration (rounded, filled, bordered)
   InputDecoration _ffInput(String label) {
     return InputDecoration(
       labelText: label,
@@ -134,7 +126,6 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
 
   @override
   Widget build(BuildContext context) {
-    // color of the small tight popup menu
     const menuColor = AppColors.culturedWhite1;
 
     return GestureDetector(
@@ -156,7 +147,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
           iconTheme: const IconThemeData(color: AppColors.floralWhite),
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 40),
+          padding: const EdgeInsets.fromLTRB(20, 28, 20, 40),
           child: AutofillGroup(
             child: Form(
               key: _formKey,
@@ -192,58 +183,45 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                   ),
                   const SizedBox(height: 10),
 
-                  // ── Tight & styled Gender picker (menu width constrained + colored)
+                  // ── Gender picker (inline error identical to TextFormField)
                   FormField<String>(
                     validator: (_) =>
-                    _gender == null ? 'Please select gender' : null,
+                        _gender == null ? 'Please select gender' : null,
                     builder: (state) {
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          PopupMenuButton<String>(
-                            offset: const Offset(0, 56), // open below the field
-                            color: menuColor,
-                            constraints: const BoxConstraints(
-                              minWidth: 140,
-                              maxWidth: 180, // TIGHT WIDTH 👈
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            onSelected: (v) {
-                              setState(() => _gender = v);
-                              state.didChange(v);
-                            },
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(value: 'Male', child: Text('Male')),
-                              PopupMenuItem(
-                                  value: 'Female', child: Text('Female')),
-                            ],
-                            child: InputDecorator(
-                              decoration: _ffInput('   Gender'),
-                              isEmpty: _gender == null,
-                              child: Text(
-                                _gender ?? '',
-                                style: TextStyle(
-                                  color: _gender == null
-                                      ? AppColors.mediumGrey
-                                      : Colors.black,
-                                ),
-                              ),
+                      return PopupMenuButton<String>(
+                        offset: const Offset(0, 56),
+                        color: menuColor,
+                        constraints: const BoxConstraints(
+                          minWidth: 140,
+                          maxWidth: 180,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        onSelected: (v) {
+                          setState(() => _gender = v);
+                          state.didChange(v);
+                        },
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'Male', child: Text('Male')),
+                          PopupMenuItem(value: 'Female', child: Text('Female')),
+                        ],
+                        child: InputDecorator(
+                          // Pass the error text here so Flutter renders it
+                          // the same as other fields (color & position).
+                          decoration: _ffInput(
+                            'Gender',
+                          ).copyWith(errorText: state.errorText),
+                          isEmpty: _gender == null,
+                          child: Text(
+                            _gender ?? '',
+                            style: TextStyle(
+                              color: _gender == null
+                                  ? AppColors.mediumGrey
+                                  : Colors.black,
                             ),
                           ),
-                          if (state.hasError)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                state.errorText!,
-                                style: const TextStyle(
-                                  color: Colors.red,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                        ],
+                        ),
                       );
                     },
                   ),
@@ -266,15 +244,19 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                       ),
                       child: _saving
                           ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2.2),
-                      )
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                              ),
+                            )
                           : const Text(
-                        'Submit',
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 16),
-                      ),
+                              'Submit',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
                     ),
                   ),
                 ],

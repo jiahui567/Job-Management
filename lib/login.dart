@@ -277,13 +277,12 @@ class _LoginPageState extends State<LoginPage> {
                             setState(() => _passwordVisible = !_passwordVisible),
                       ),
                     ),
-                    validator: (v) =>
-                    (v == null || v.length < 6) ? "Min 6 chars" : null,
+
                   ),
                   const SizedBox(height: 16),
 
                   if (_error != null)
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text("Incorrect credential, please try again", style: const TextStyle(color: Colors.red)),
 
                   const SizedBox(height: 16),
 
@@ -311,34 +310,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 16),
 
                   // Sign Up link
-                  Center(
-                    child: GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const RegisterPage(),
-                          ),
-                        );
-                      },
-                      child: Text.rich(
-                        TextSpan(
-                          text: "Don't have an account? ",
-                          style: GoogleFonts.urbanist(fontSize: 14),
-                          children: [
-                            TextSpan(
-                              text: "Sign Up here",
-                              style: GoogleFonts.urbanist(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.blue[800],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+
                 ],
               ),
             ),

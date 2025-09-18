@@ -700,6 +700,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     return '$usedText / ${_numberFormat.format(total)}';
   }
 
+
   String _formatStatusValue(String? status) {
     if (status == null || status.trim().isEmpty) return 'N/A';
     return status.trim();
@@ -807,6 +808,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
               'Used vs total', _formatUsageRatio(entry.usedCount, entry.totalCount)))
           ..add(_buildCardRow(
               'Usage rate', _formatUsageRate(entry.usageRate)))
+
           ..add(_buildCardRow('Last activity', _formatDisplayDate(entry.referenceDate)))
           ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)));
         break;
@@ -1258,41 +1260,41 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: _exportCsv,
-                                    icon: const Icon(
-                                      Icons.download_rounded,
-                                      size: 18,
-                                      color: Color(0xFF08415A),
-                                    ),
-                                    label: Text(
-                                      'Export CSV',
-                                      style: GoogleFonts.urbanist(
-                                        fontWeight: FontWeight.w600,
-                                        color: const Color(0xFF233D4A),
-                                        fontSize: 16,
-                                      ),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      minimumSize:
-                                          const Size(double.infinity, 44),
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 16),
-                                      backgroundColor:
-                                          const Color(0xFFF1F4F8),
-                                      side: const BorderSide(
-                                        color: Color(0xFF233D4A),
-                                        width: 1.5,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      elevation: 0,
-                                    ),
-                                  ),
-                                ),
+                                // const SizedBox(width: 12),
+                                // Expanded(
+                                //   child: OutlinedButton.icon(
+                                //     onPressed: _exportCsv,
+                                //     icon: const Icon(
+                                //       Icons.download_rounded,
+                                //       size: 18,
+                                //       color: Color(0xFF08415A),
+                                //     ),
+                                //     label: Text(
+                                //       'Export CSV',
+                                //       style: GoogleFonts.urbanist(
+                                //         fontWeight: FontWeight.w600,
+                                //         color: const Color(0xFF233D4A),
+                                //         fontSize: 16,
+                                //       ),
+                                //     ),
+                                //     style: OutlinedButton.styleFrom(
+                                //       minimumSize:
+                                //           const Size(double.infinity, 44),
+                                //       padding: const EdgeInsets.symmetric(
+                                //           horizontal: 16),
+                                //       backgroundColor:
+                                //           const Color(0xFFF1F4F8),
+                                //       side: const BorderSide(
+                                //         color: Color(0xFF233D4A),
+                                //         width: 1.5,
+                                //       ),
+                                //       shape: RoundedRectangleBorder(
+                                //         borderRadius: BorderRadius.circular(8),
+                                //       ),
+                                //       elevation: 0,
+                                //     ),
+                                //   ),
+                                // ),
                               ],
                             ),
                           ],
