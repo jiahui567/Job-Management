@@ -516,6 +516,15 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                           TextFormField(
                                             controller: _yearController,
                                             textInputAction: TextInputAction.next,
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter.digitsOnly,
+                                            ],
+                                            validator: (value) {
+                                              if (value == null || value.isEmpty) {
+                                                return 'Year cannot be empty';
+                                              }
+                                              return null;
+                                            },
                                             obscureText: false,
                                             decoration: InputDecoration(
                                               hintText: '2024',
@@ -939,6 +948,15 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                             controller: _mileageController,
                                             textInputAction: TextInputAction.next,
                                             obscureText: false,
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter.digitsOnly,
+                                            ],
+                                            validator: (value) {
+                                              if (value == null || value.isEmpty) {
+                                                return 'Mileage cannot be empty';
+                                              }
+                                              return null;
+                                            },
                                             decoration: InputDecoration(
                                               hintText: 'e.g. 50,000',
                                               hintStyle: GoogleFonts.urbanist(
