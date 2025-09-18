@@ -75,7 +75,7 @@ class VehicleService {
     };
   }
   Stream<List<Map<String, dynamic>>> streamVehiclesWithCustomer() {
-    return _db.collection('vehicles').snapshots().asyncMap((snap) async {
+    return _db.collection('vehicles').orderBy('createdAt', descending: true).snapshots().asyncMap((snap) async {
       final futures = snap.docs.map((d) async {
         final vehicle = Map<String, dynamic>.from(d.data());
         final vehicleId = d.id;
