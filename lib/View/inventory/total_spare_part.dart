@@ -32,7 +32,15 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   late Future<void> _loadFuture;
   List<Map<String, dynamic>> _allParts = [];
   List<Map<String, dynamic>> _visibleParts = [];
+  bool _hasMutations = false;
   String rm(num v) => 'RM ${v.toStringAsFixed(2)}';
+
+  void _markMutated() {
+    if (!_hasMutations) {
+      _hasMutations = true;
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _fetch(SparePartController controller) {
     switch (widget.filter) {
       case 'lowStock':
@@ -43,21 +51,10 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
         return controller.fetchSpareParts();
     }
   }
-  @override
-  void initState() {
-    super.initState();
-    _selectedCategory = widget.initialCategory;
 
-    _loadFuture = _fetch(sparePartController).then((data) {
-      _allParts = data;
-      _applyAll();
-    });
-  }
+  List<Map<String, dynamic>> _filteredParts(List<Map<String, dynamic>> source) {
+    List<Map<String, dynamic>> res = List<Map<String, dynamic>>.from(source);
 
-  void _applyAll() {
-    List<Map<String, dynamic>> res = List<Map<String, dynamic>>.from(_allParts);
-
-    // Filter by category (exact match)
     if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
       res = res.where((p) {
         final cat = (p['category'] ?? '').toString();
@@ -65,17 +62,15 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
       }).toList();
     }
 
-    // Search (name + partId)
     final q = _searchCtrl.text.trim().toLowerCase();
     if (q.isNotEmpty) {
       res = res.where((p) {
         final name = (p['partName'] ?? '').toString().toLowerCase();
-        final id   = (p['partId'] ?? '').toString().toLowerCase();
+        final id = (p['partId'] ?? '').toString().toLowerCase();
         return name.contains(q) || id.contains(q);
       }).toList();
     }
 
-    // Sort by partName (fallback to empty string)
     int cmp(Map a, Map b) {
       final A = ((a['partName'] ?? '') as String).toLowerCase();
       final B = ((b['partName'] ?? '') as String).toLowerCase();
@@ -88,7 +83,35 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
       res = res.reversed.toList();
     }
 
-    setState(() => _visibleParts = res);
+    return res;
+  }
+
+  Future<void> _loadData() async {
+    final data = await _fetch(sparePartController);
+    if (!mounted) return;
+    setState(() {
+      _allParts = data;
+      _visibleParts = _filteredParts(_allParts);
+    });
+  }
+
+  void _applyAll() {
+    if (!mounted) return;
+    setState(() {
+      _visibleParts = _filteredParts(_allParts);
+    });
+  }
+
+  void _reloadData() {
+    setState(() {
+      _loadFuture = _loadData();
+    });
+  }
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategory = widget.initialCategory;
+    _loadFuture = _loadData();
   }
 
   void _onSearchPressed() => _applyAll();
@@ -201,76 +224,86 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
 
   @override
   void dispose() {
+    _searchCtrl.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
 
-    return Scaffold(
-      key: scaffoldKey,
-      backgroundColor: Color(0xFFF1F4F8),
-      appBar: AppBar(
-        backgroundColor: Color(0xFF021036),
-        automaticallyImplyLeading: false,
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
-            color: const Color(0xFFFAF6F4),
-            size: 30,
+    return WillPopScope(
+      onWillPop: () async {
+        Navigator.pop(context, _hasMutations);
+        return false;
+      },
+      child: Scaffold(
+        key: scaffoldKey,
+        backgroundColor: Color(0xFFF1F4F8),
+        appBar: AppBar(
+          backgroundColor: Color(0xFF021036),
+          automaticallyImplyLeading: false,
+          leading: IconButton(
+            icon: Icon(
+              Icons.arrow_back_rounded,
+              color: const Color(0xFFFAF6F4),
+              size: 30,
+            ),
+            onPressed: () {
+              Navigator.pop(context, _hasMutations);
+            },
+            iconSize: 60,
+            padding: EdgeInsets.zero,
           ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-          iconSize: 60,
-          padding: EdgeInsets.zero,
-        ),
-        title: Text(
-          'All Spare Part',
-          style: GoogleFonts.notoSans(
-            fontSize: 20,
-            fontWeight: FontWeight.w600,
-            fontStyle: FontStyle.normal,
-            letterSpacing: 0.0,
-            color: Colors.white,
-          ),
-        ),
-        actions: [
-          Padding(
-            padding: EdgeInsets.all(8),
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Color(0xFF2ca212),
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: FaIcon(
-                  FontAwesomeIcons.plus,
-                  color: Colors.white,
-                  size: 20,
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => IVAddNewPartsWidget(),
-                    ),
-                  );
-                },
-              ),
+          title: Text(
+            'All Spare Part',
+            style: GoogleFonts.notoSans(
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              fontStyle: FontStyle.normal,
+              letterSpacing: 0.0,
+              color: Colors.white,
             ),
           ),
-        ],
-        centerTitle: false,
-        elevation: 2,
-      ),
-      body: Container(
-        decoration: BoxDecoration(color: Color(0xFFEFECEC)),
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          children: [
+          actions: [
+            Padding(
+              padding: EdgeInsets.all(8),
+              child: Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Color(0xFF2ca212),
+                  shape: BoxShape.circle,
+                ),
+                child: IconButton(
+                  icon: FaIcon(
+                    FontAwesomeIcons.plus,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                  onPressed: () async {
+                    final created = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => IVAddNewPartsWidget(),
+                      ),
+                    );
+                    if (created == true) {
+                      _markMutated();
+                      _reloadData();
+                    }
+                  },
+                ),
+              ),
+            ),
+          ],
+          centerTitle: false,
+          elevation: 2,
+        ),
+        body: Container(
+          decoration: BoxDecoration(color: Color(0xFFEFECEC)),
+          child: Column(
+            mainAxisSize: MainAxisSize.max,
+            children: [
             Container(
               width: double.infinity,
               decoration: BoxDecoration(borderRadius: BorderRadius.circular(0)),
@@ -396,6 +429,9 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                         final double sellPrice = (p['sellPrice'] is num)
                             ? (p['sellPrice'] as num).toDouble()
                             : double.tryParse('${p['sellPrice']}') ?? 0.0;
+                        final int minStock = (p['minStock'] is int)
+                            ? p['minStock'] as int
+                            : int.tryParse('${p['minStock']}') ?? 0;
                         return _PartTile(
                           docId: p['id'] as String,
                           title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
@@ -412,6 +448,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                           inStockColor: Colors.green,
                           costPrice: cost,
                           sellPrice: sellPrice,
+                          minStock: minStock,
                         );
                       },
                     );
@@ -439,6 +476,7 @@ class _PartTile extends StatelessWidget {
     required this.imageUrl,
     required this.costPrice,
     required this.sellPrice,
+    this.minStock,
     this.inStockColor = const Color(0xFF04A24C),
   });
   final String docId;
@@ -452,6 +490,7 @@ class _PartTile extends StatelessWidget {
   final Color inStockColor;
   final double costPrice;
   final double sellPrice;
+  final int? minStock;
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -526,13 +565,14 @@ class _PartTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
-                  Text(
-                    'Part ID: $partId',
-                    style: GoogleFonts.urbanist(
-                      fontSize: 12,
-                      color: const Color(0xFF57636C),
+                  if (partId.trim().isNotEmpty)
+                    Text(
+                      'Part ID: $partId',
+                      style: GoogleFonts.urbanist(
+                        fontSize: 12,
+                        color: const Color(0xFF57636C),
+                      ),
                     ),
-                  ),
                   Text(
                     'Category: $category',
                     style: GoogleFonts.urbanist(
@@ -540,6 +580,14 @@ class _PartTile extends StatelessWidget {
                       color: Colors.grey,
                     ),
                   ),
+                  if (minStock != null)
+                    Text(
+                      'Min Stock Level: ${minStock! > 0 ? '$minStock units' : 'Not set'}',
+                      style: GoogleFonts.urbanist(
+                        fontSize: 12,
+                        color: const Color(0xFF57636C),
+                      ),
+                    ),
                   const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -566,33 +614,32 @@ class _PartTile extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (quantity == 0)
-                          Text(
-                            'In Stock: $quantity units',
-                            style: GoogleFonts.notoSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.red,
-                            ),
-                          )
-                        else if (quantity > 0 && quantity < 10)
-                          Text(
-                            'In Stock: $quantity units',
-                            style: GoogleFonts.notoSans(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orangeAccent,
-                            ),
-                          )
-                        else if (quantity >= 10)
-                            Text(
-                              'In Stock: $quantity units',
+                        Builder(
+                          builder: (_) {
+                            final safeMin = minStock ?? 0;
+                            late final Color statusColor;
+                            late final String statusText;
+                            if (quantity <= 0) {
+                              statusColor = Colors.red;
+                              statusText = 'Out of Stock';
+                            } else if (safeMin > 0 && quantity < safeMin) {
+                              statusColor = Colors.orangeAccent;
+                              statusText = 'Low Stock';
+                            } else {
+                              statusColor = Colors.green;
+                              statusText = 'In Stock';
+                            }
+
+                            return Text(
+                              '$statusText: $quantity units',
                               style: GoogleFonts.notoSans(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: Colors.green,
+                                color: statusColor,
                               ),
-                            ),
+                            );
+                          },
+                        ),
 
                         if (lastRestocked.isNotEmpty)
                           Text(
@@ -625,9 +672,20 @@ class _PartTile extends StatelessWidget {
                                   ),
                                   elevation: 0,
                                 ),
-                                onPressed: () {
-                                  // TODO: navigate to details with the part id
-                                  Navigator.push(context, MaterialPageRoute(builder: (content)=>IVSparePartDetailsWidget(sparePartId:docId) ));
+                                onPressed: () async {
+                                  final updated = await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          IVSparePartDetailsWidget(
+                                        sparePartId: docId,
+                                      ),
+                                    ),
+                                  );
+                                  if (updated == true) {
+                                    _markMutated();
+                                    _reloadData();
+                                  }
                                 },
                                 child: const Text(
                                   'Details',
@@ -651,11 +709,18 @@ class _PartTile extends StatelessWidget {
                                   ),
                                   elevation: 0,
                                 ),
-                                onPressed: () {
-                                  Navigator.push(
-                                      context,
-                                      MaterialPageRoute(builder: (context)=>IVRestockWidget(sparePartId: docId,))
+                                onPressed: () async {
+                                  final updated = await Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          IVRestockWidget(sparePartId: docId),
+                                    ),
                                   );
+                                  if (updated == true) {
+                                    _markMutated();
+                                    _reloadData();
+                                  }
                                 },
                                 child: const Text(
                                   'Restock',
@@ -673,6 +738,7 @@ class _PartTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
       ),
     );
   }

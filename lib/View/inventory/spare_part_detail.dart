@@ -18,62 +18,77 @@ class IVSparePartDetailsWidget extends StatefulWidget {
 }
 
 class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
-  SparePartController sparePartController = SparePartController();
+  final SparePartController sparePartController = SparePartController();
 
-  final scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<ScaffoldState> scaffoldKey = GlobalKey<ScaffoldState>();
+  late Future<Map<String, dynamic>?> _detailFuture;
+  bool _hasUpdates = false;
 
   @override
   void initState() {
     super.initState();
+    _detailFuture =
+        sparePartController.fetchSparePartDetail(widget.sparePartId);
   }
 
-  @override
-  void dispose() {
-    super.dispose();
+  void _refreshDetail() {
+    setState(() {
+      _detailFuture =
+          sparePartController.fetchSparePartDetail(widget.sparePartId);
+    });
+  }
+
+  void _popWithResult() {
+    Navigator.pop(context, _hasUpdates);
+  }
+
+  Future<bool> _onWillPop() async {
+    _popWithResult();
+    return false;
   }
 
   //TODO many field is missing, i didnt build correctly the class ba, need to design and think what is really needed and how it work
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        FocusScope.of(context).unfocus();
-        FocusManager.instance.primaryFocus?.unfocus();
-      },
-      child: Scaffold(
-        key: scaffoldKey,
-        backgroundColor: Color(0xFFEFECEC),
-        appBar: AppBar(
-          backgroundColor: Color(0xFF021036),
-          automaticallyImplyLeading: false,
-          leading: IconButton(
-            icon: Icon(
-              Icons.arrow_back_rounded,
-              color: const Color(0xFFFAF6F4),
-              size: 30,
+    return WillPopScope(
+      onWillPop: _onWillPop,
+      child: GestureDetector(
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          FocusManager.instance.primaryFocus?.unfocus();
+        },
+        child: Scaffold(
+          key: scaffoldKey,
+          backgroundColor: Color(0xFFEFECEC),
+          appBar: AppBar(
+            backgroundColor: Color(0xFF021036),
+            automaticallyImplyLeading: false,
+            leading: IconButton(
+              icon: Icon(
+                Icons.arrow_back_rounded,
+                color: const Color(0xFFFAF6F4),
+                size: 30,
+              ),
+              onPressed: _popWithResult,
+              iconSize: 60,
+              padding: EdgeInsets.zero,
             ),
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            iconSize: 60,
-            padding: EdgeInsets.zero,
-          ),
-          title: Text(
-            'Details',
-            style: GoogleFonts.urbanist(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              fontStyle: FontStyle.normal,
-              letterSpacing: 0.0,
-              color: Color(0xFFF1F4F8),
+            title: Text(
+              'Details',
+              style: GoogleFonts.urbanist(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                fontStyle: FontStyle.normal,
+                letterSpacing: 0.0,
+                color: Color(0xFFF1F4F8),
+              ),
             ),
+            actions: [],
+            centerTitle: false,
+            elevation: 0,
           ),
-          actions: [],
-          centerTitle: false,
-          elevation: 0,
-        ),
-        body: FutureBuilder<Map<String, dynamic>?>(
-          future: sparePartController.fetchSparePartDetail(widget.sparePartId),
+          body: FutureBuilder<Map<String, dynamic>?>(
+            future: _detailFuture,
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
               return const Center(child: CircularProgressIndicator());
@@ -303,8 +318,8 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                           const SizedBox(height: 20),
                           Center(
                             child: ElevatedButton(
-                              onPressed: () {
-                                Navigator.push(
+                              onPressed: () async {
+                                final didRestock = await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) => IVRestockWidget(
@@ -312,6 +327,10 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                                     ),
                                   ),
                                 );
+                                if (didRestock == true) {
+                                  _hasUpdates = true;
+                                  _refreshDetail();
+                                }
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF2CA212),

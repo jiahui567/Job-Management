@@ -99,52 +99,67 @@ class _IVStockValueWidgetState extends State<IVStockValueWidget> {
                       // ==== GRID CARDS (bind values) ====
                       Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(30, 0, 30, 0),
-                        child: GridView(
-                          padding: EdgeInsets.zero,
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 2, childAspectRatio: 1,
-                            crossAxisSpacing: 15, mainAxisSpacing: 15,
-                          ),
-                          primary: false, shrinkWrap: true,
-                          children: [
-                            _MetricCard(
-                              borderColor: const Color(0xFF780C28),
-                              icon: Icons.attach_money_rounded,
-                              iconColor: const Color(0xFF780C28),
-                              title: rm(metrics.totalCost),
-                              subtitle: 'Total Stock Value',
-                              titleColor: const Color(0xFF336A4A),
-                            ),
-                            // Total Items (here we show units on hand; change to metrics.totalSkus if you prefer “distinct items”)
-                            _MetricCard(
-                              borderColor: const Color(0xFF780C28),
-                              icon: Icons.inventory_2_outlined,
-                              iconColor: const Color(0xFF780C28),
-                              title: comma(metrics.totalUnits),
-                              subtitle: 'Total Items (Units on Hand)',
-                              titleColor: const Color(0xFF35252f),
-                            ),
-                            // Highest Value Category
-                            _MetricCard(
-                              borderColor: const Color(0xFF780C28),
-                              icon: Icons.trending_up_rounded,
-                              iconColor: const Color(0xFF6D604A),
-                              title: highest?.name ?? '-',
-                              subtitle: 'Highest Value Category',
-                              trailingSmall: highest != null ? rm(highest.totalCost) : null,
-                              titleColor: const Color(0xFF6D604A),
-                            ),
-                            // Lowest Value Category
-                            _MetricCard(
-                              borderColor: const Color(0xFF780C28),
-                              icon: Icons.trending_down_rounded,
-                              iconColor: const Color(0xFF305d72),
-                              title: lowest?.name ?? '-',
-                              subtitle: 'Lowest Value Category',
-                              trailingSmall: lowest != null ? rm(lowest.totalCost) : null,
-                              titleColor: const Color(0xFF174b64),
-                            ),
-                          ],
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final isWide = constraints.maxWidth >= 600;
+                            const spacing = 15.0;
+                            final availableWidth = constraints.maxWidth;
+                            final cardWidth = isWide
+                                ? (availableWidth - spacing) / 2
+                                : availableWidth;
+                            final cards = <Widget>[
+                              _MetricCard(
+                                borderColor: const Color(0xFF780C28),
+                                icon: Icons.attach_money_rounded,
+                                iconColor: const Color(0xFF780C28),
+                                title: rm(metrics.totalCost),
+                                subtitle: 'Total Stock Value',
+                                titleColor: const Color(0xFF336A4A),
+                              ),
+                              _MetricCard(
+                                borderColor: const Color(0xFF780C28),
+                                icon: Icons.inventory_2_outlined,
+                                iconColor: const Color(0xFF780C28),
+                                title: comma(metrics.totalUnits),
+                                subtitle: 'Total Items (Units on Hand)',
+                                titleColor: const Color(0xFF35252f),
+                              ),
+                              _MetricCard(
+                                borderColor: const Color(0xFF780C28),
+                                icon: Icons.trending_up_rounded,
+                                iconColor: const Color(0xFF6D604A),
+                                title: highest?.name ?? '-',
+                                subtitle: 'Highest Value Category',
+                                trailingSmall:
+                                    highest != null ? rm(highest.totalCost) : null,
+                                titleColor: const Color(0xFF6D604A),
+                              ),
+                              _MetricCard(
+                                borderColor: const Color(0xFF780C28),
+                                icon: Icons.trending_down_rounded,
+                                iconColor: const Color(0xFF305d72),
+                                title: lowest?.name ?? '-',
+                                subtitle: 'Lowest Value Category',
+                                trailingSmall:
+                                    lowest != null ? rm(lowest.totalCost) : null,
+                                titleColor: const Color(0xFF174b64),
+                              ),
+                            ];
+
+                            return Wrap(
+                              spacing: spacing,
+                              runSpacing: spacing,
+                              children: cards
+                                  .map(
+                                    (card) => SizedBox(
+                                      width:
+                                          cardWidth.clamp(0.0, availableWidth),
+                                      child: card,
+                                    ),
+                                  )
+                                  .toList(),
+                            );
+                          },
                         ),
                       ),
 
@@ -357,34 +372,36 @@ class _MetricCard extends StatelessWidget {
       ),
       padding: const EdgeInsets.all(16),
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, color: iconColor, size: 24),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.urbanist(
-                    fontSize: 20, fontWeight: FontWeight.w800, color: titleColor),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                subtitle,
-                style: GoogleFonts.notoSans(
-                    fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF384e58)),
-              ),
-              if (trailingSmall != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  trailingSmall!,
-                  style: GoogleFonts.urbanist(
-                      fontSize: 11, fontWeight: FontWeight.w600, color: titleColor),
-                ),
-              ],
-            ],
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: GoogleFonts.urbanist(
+                fontSize: 20, fontWeight: FontWeight.w800, color: titleColor),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
+          const SizedBox(height: 6),
+          Text(
+            subtitle,
+            style: GoogleFonts.notoSans(
+                fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF384e58)),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (trailingSmall != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              trailingSmall!,
+              style: GoogleFonts.urbanist(
+                  fontSize: 11, fontWeight: FontWeight.w600, color: titleColor),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ],
       ),
     );

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +11,8 @@ import 'package:intl/intl.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 enum InventoryReportType { stockLevel, restock, usage }
+
+enum ReportViewMode { table, cards }
 
 String _labelForType(InventoryReportType type) {
   switch (type) {
@@ -59,6 +62,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
   DateTime? _endDate;
   InventoryReportType _selectedType = InventoryReportType.stockLevel;
   String _selectedPartId = '__all';
+  ReportViewMode _viewMode = ReportViewMode.table;
 
   List<_SparePartReportData> _allParts = const [];
   List<_ReportEntry> _reportEntries = const [];
@@ -173,6 +177,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     _applyFilters();
   }
 
+  void _onViewModeChanged(ReportViewMode mode) {
+    if (mode == _viewMode) return;
+    setState(() => _viewMode = mode);
+  }
+
   void _applyFilters({bool showFeedback = false}) {
     if (_startDate != null && _endDate != null &&
         _startDate!.isAfter(_endDate!)) {
@@ -261,6 +270,8 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           usageRate: null,
           minStock: data.minStock,
           status: _stockStatus(data.quantity, data.minStock),
+          usedCount: null,
+          totalCount: null,
         );
       case InventoryReportType.restock:
         if (data.lastRestocked == null) {
@@ -279,10 +290,25 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           usageRate: null,
           minStock: data.minStock,
           status: 'Restocked',
+          usedCount: null,
+          totalCount: null,
         );
       case InventoryReportType.usage:
         final referenceDate =
             data.lastUsed ?? data.requestedDate ?? data.expectedDateNeeded;
+        final usedCount = data.usedCount;
+        final totalCount = data.totalCount;
+        final computedRate =
+            totalCount > 0 ? (usedCount / totalCount) * 100 : null;
+        double? resolvedRate;
+        if (computedRate != null) {
+          resolvedRate = computedRate;
+        } else if (data.usageRate != null) {
+          final rawRate = data.usageRate!;
+          resolvedRate = rawRate <= 1 ? rawRate * 100 : rawRate;
+        }
+        final status = _usageStatus(resolvedRate) ??
+            _stockStatus(data.quantity, data.minStock);
         return _ReportEntry(
           type: type,
           partName: data.partName,
@@ -293,10 +319,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           stockValue: stockValue,
           referenceDate: referenceDate,
           notes: data.lastNotes,
-          usageRate: data.usageRate,
+          usageRate: resolvedRate,
           minStock: data.minStock,
-          status: _usageStatus(data.usageRate) ??
-              _stockStatus(data.quantity, data.minStock),
+          status: status,
+          usedCount: usedCount,
+          totalCount: totalCount > 0 ? totalCount : null,
         );
     }
   }
@@ -333,7 +360,12 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       }
 
       status = await Permission.storage.request();
-      return status.isGranted || status.isLimited;
+      if (status.isGranted || status.isLimited) {
+        return true;
+      }
+
+      final manageStatus = await Permission.manageExternalStorage.request();
+      return manageStatus.isGranted;
     } catch (e, st) {
       debugPrint('Failed to request storage permission: $e\n$st');
       return false;
@@ -378,7 +410,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
 
     try {
       final savedPath = await FileSaver.instance.saveFile(
-        name: filename,
+        name: displayName,
         bytes: bytes,
         ext: 'csv',
         mimeType: MimeType.csv,
@@ -427,9 +459,17 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       return _dateFormat.format(value);
     }
 
-    String cleanUsage(double? value) {
-      if (value == null) return 'N/A';
-      return value.toStringAsFixed(2);
+    String cleanUsage(double? value) => _formatUsageRate(value);
+
+    String cleanUsagePair(int? used, int? total) {
+      final usedText = used == null
+          ? '0'
+          : _numberFormat.format(used);
+      if (total == null || total <= 0) {
+        return '$usedText / —';
+      }
+      final totalText = _numberFormat.format(total);
+      return '$usedText / $totalText';
     }
 
     switch (type) {
@@ -438,10 +478,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           _ReportColumn(
             label: 'Part Name',
             valueBuilder: (entry) => cleanText(entry.partName),
-          ),
-          _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
           ),
           _ReportColumn(
             label: 'Category',
@@ -483,10 +519,6 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             valueBuilder: (entry) => cleanText(entry.partName),
           ),
           _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
-          ),
-          _ReportColumn(
             label: 'Quantity',
             valueBuilder: (entry) => cleanNumber(entry.quantity),
             isNumeric: true,
@@ -517,13 +549,14 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             valueBuilder: (entry) => cleanText(entry.partName),
           ),
           _ReportColumn(
-            label: 'Part ID',
-            valueBuilder: (entry) => cleanText(entry.partId),
-          ),
-          _ReportColumn(
             label: 'Quantity',
             valueBuilder: (entry) => cleanNumber(entry.quantity),
             isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Used / Total',
+            valueBuilder: (entry) =>
+                cleanUsagePair(entry.usedCount, entry.totalCount),
           ),
           _ReportColumn(
             label: 'Usage Rate',
@@ -622,6 +655,213 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     );
   }
 
+  Widget _buildViewModeSelector() {
+    return Wrap(
+      spacing: 8,
+      children: [
+        ChoiceChip(
+          label: const Text('Table view'),
+          selected: _viewMode == ReportViewMode.table,
+          onSelected: (_) => _onViewModeChanged(ReportViewMode.table),
+        ),
+        ChoiceChip(
+          label: const Text('Card view'),
+          selected: _viewMode == ReportViewMode.cards,
+          onSelected: (_) => _onViewModeChanged(ReportViewMode.cards),
+        ),
+      ],
+    );
+  }
+
+  String _formatNumberValue(num? value) =>
+      value == null ? 'N/A' : _numberFormat.format(value);
+
+  String _formatCurrencyValue(double? value) =>
+      value == null ? 'N/A' : _currencyFormat.format(value);
+
+  String _formatUsageRate(double? value) {
+    if (value == null) return 'N/A';
+    final abs = value.abs();
+    final decimals = abs >= 100
+        ? 0
+        : abs >= 10
+            ? 1
+            : 2;
+    return '${value.toStringAsFixed(decimals)}%';
+  }
+
+  String _formatUsageRatio(int? used, int? total) {
+    final usedText = used == null
+        ? '0'
+        : _numberFormat.format(used);
+    if (total == null) {
+      return '$usedText / —';
+    }
+    return '$usedText / ${_numberFormat.format(total)}';
+  }
+
+  String _formatStatusValue(String? status) {
+    if (status == null || status.trim().isEmpty) return 'N/A';
+    return status.trim();
+  }
+
+  String _formatDisplayDate(DateTime? date) =>
+      date == null ? 'N/A' : _dateFormat.format(date);
+
+  Color _statusColor(String text) {
+    final lower = text.toLowerCase();
+    if (lower.contains('out')) return const Color(0xFFD32F2F);
+    if (lower.contains('low')) return const Color(0xFFFF8F00);
+    if (lower.contains('fast') || lower.contains('in')) {
+      return const Color(0xFF2E7D32);
+    }
+    if (lower.contains('slow') || lower.contains('idle')) {
+      return const Color(0xFF455A64);
+    }
+    return const Color(0xFF233D4A);
+  }
+
+  Widget _buildStatusTag(String text) {
+    final color = _statusColor(text);
+    return Container(
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Text(
+        text,
+        style: GoogleFonts.urbanist(
+          fontWeight: FontWeight.w700,
+          color: color,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCardRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.urbanist(
+                fontWeight: FontWeight.w600,
+                color: const Color(0xFF57636C),
+                fontSize: 13,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.urbanist(
+                fontWeight: FontWeight.w700,
+                color: const Color(0xFF021036),
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEntryCard(_ReportEntry entry) {
+    final accent = _accentColorForType(entry.type);
+    final statusText = _formatStatusValue(entry.status);
+
+    final List<Widget> rows = [];
+
+    switch (entry.type) {
+      case InventoryReportType.stockLevel:
+        rows
+          ..add(_buildCardRow('Category', entry.category ?? 'N/A'))
+          ..add(_buildCardRow('Quantity', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow('Min stock',
+              entry.minStock != null ? _formatNumberValue(entry.minStock) : 'Not set'))
+          ..add(_buildCardRow('Unit value', _formatCurrencyValue(entry.unitValue)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)))
+          ..add(_buildCardRow('Last updated', _formatDisplayDate(entry.referenceDate)));
+        break;
+      case InventoryReportType.restock:
+        rows
+          ..add(_buildCardRow('Quantity added', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow('Restocked on', _formatDisplayDate(entry.referenceDate)))
+          ..add(_buildCardRow('Unit value', _formatCurrencyValue(entry.unitValue)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)))
+          ..add(_buildCardRow('Notes',
+              (entry.notes == null || entry.notes!.trim().isEmpty) ? '—' : entry.notes!.trim()));
+        break;
+      case InventoryReportType.usage:
+        rows
+          ..add(_buildCardRow('Quantity', _formatNumberValue(entry.quantity)))
+          ..add(_buildCardRow(
+              'Used vs total', _formatUsageRatio(entry.usedCount, entry.totalCount)))
+          ..add(_buildCardRow(
+              'Usage rate', _formatUsageRate(entry.usageRate)))
+          ..add(_buildCardRow('Last activity', _formatDisplayDate(entry.referenceDate)))
+          ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)));
+        break;
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE0E3E7), width: 1.2),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x12021036),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  entry.partName,
+                  style: GoogleFonts.urbanist(
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              if (statusText != 'N/A') _buildStatusTag(statusText),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...rows,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCardsView() {
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _reportEntries.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, index) => _buildEntryCard(_reportEntries[index]),
+    );
+  }
+
   Widget _buildResultBody(BuildContext context) {
     if (_isLoading) {
       return const Padding(
@@ -680,59 +920,75 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       );
     }
 
+    if (_viewMode == ReportViewMode.cards) {
+      return _buildCardsView();
+    }
+
     final columns = _columnsForType(_selectedType);
     final accent = _accentColorForType(_selectedType);
-    final availableWidth = MediaQuery.of(context).size.width - 64;
+    final screenWidth = MediaQuery.of(context).size.width;
+    const horizontalPadding = 32.0;
+    const columnSpacing = 16.0;
+    final double computedWidth =
+        (screenWidth - horizontalPadding - (columns.length - 1) * columnSpacing) /
+            columns.length;
+    final double cellWidth = computedWidth.clamp(96.0, 220.0);
 
-    final dataColumns = columns
-        .map(
-          (column) => DataColumn(
-            numeric: column.isNumeric,
-            label: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text(
-                column.label,
-                textAlign:
-                    column.isNumeric ? TextAlign.right : TextAlign.left,
-                style: GoogleFonts.urbanist(
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                  fontSize: 13,
-                ),
-              ),
+    Widget _buildHeader(String label, bool isNumeric) {
+      return SizedBox(
+        width: cellWidth,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            label,
+            textAlign: isNumeric ? TextAlign.right : TextAlign.left,
+            style: GoogleFonts.urbanist(
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+              fontSize: 13,
             ),
           ),
-        )
+        ),
+      );
+    }
+
+    Widget _buildCell(_ReportColumn column, _ReportEntry entry) {
+      return SizedBox(
+        width: cellWidth,
+        child: Text(
+          column.valueBuilder(entry),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          softWrap: true,
+          textAlign: column.isNumeric ? TextAlign.right : TextAlign.left,
+          style: GoogleFonts.urbanist(
+            fontWeight: FontWeight.w600,
+            color: const Color(0xFF3B2E5A),
+            fontSize: 12,
+          ),
+        ),
+      );
+    }
+
+    final dataColumns = columns
+        .map((column) => DataColumn(
+              numeric: column.isNumeric,
+              label: _buildHeader(column.label, column.isNumeric),
+            ))
         .toList();
 
     final dataRows = _reportEntries
-        .map(
-          (entry) => DataRow(
-            cells: columns
-                .map(
-                  (column) => DataCell(
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 80),
-                      child: Text(
-                        column.valueBuilder(entry),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        softWrap: true,
-                        textAlign:
-                            column.isNumeric ? TextAlign.right : TextAlign.left,
-                        style: GoogleFonts.urbanist(
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF3B2E5A),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-        )
+        .map((entry) => DataRow(
+              cells: columns
+                  .map((column) => DataCell(_buildCell(column, entry)))
+                  .toList(),
+            ))
         .toList();
+
+    final double baseTableWidth =
+        cellWidth * columns.length + columnSpacing * (columns.length - 1);
+    final double minTableWidth =
+        math.max(baseTableWidth, screenWidth - horizontalPadding);
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(12),
@@ -740,7 +996,7 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minWidth: availableWidth > 0 ? availableWidth : 0.0,
+            minWidth: minTableWidth,
           ),
           child: Material(
             color: Colors.white,
@@ -748,9 +1004,9 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
               headingRowColor: MaterialStateProperty.all(accent),
               dataRowColor: MaterialStateProperty.all(Colors.white),
               showBottomBorder: true,
-              dividerThickness: 1.2,
-              columnSpacing: 24,
-              horizontalMargin: 16,
+              dividerThickness: 1.0,
+              columnSpacing: columnSpacing,
+              horizontalMargin: 12,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 72,
               columns: dataColumns,
@@ -1065,20 +1321,30 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  'Report Results',
-                                  style: GoogleFonts.urbanist(
-                                    fontWeight: FontWeight.w800,
-                                    color: const Color(0xFF3B2E5A),
-                                    fontSize: 18,
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Report Results',
+                                        style: GoogleFonts.urbanist(
+                                          fontWeight: FontWeight.w800,
+                                          color: const Color(0xFF3B2E5A),
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildViewModeSelector(),
+                                    ],
                                   ),
                                 ),
+                                const SizedBox(width: 12),
                                 _buildResultCountChip(),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 12),
                             Container(
                               width: double.infinity,
                               height: 1,
@@ -1193,6 +1459,8 @@ class _ReportEntry {
     required this.usageRate,
     required this.minStock,
     required this.status,
+    required this.usedCount,
+    required this.totalCount,
   });
 
   final InventoryReportType type;
@@ -1207,6 +1475,8 @@ class _ReportEntry {
   final double? usageRate;
   final int? minStock;
   final String? status;
+  final int? usedCount;
+  final int? totalCount;
 }
 
 class _ReportColumn {
@@ -1238,6 +1508,8 @@ class _SparePartReportData {
     required this.lastRestocked,
     required this.lastUsed,
     required this.lastNotes,
+    required this.usedCount,
+    required this.totalCount,
   });
 
   final String id;
@@ -1255,16 +1527,22 @@ class _SparePartReportData {
   final DateTime? lastRestocked;
   final DateTime? lastUsed;
   final String? lastNotes;
+  final int usedCount;
+  final int totalCount;
 
   factory _SparePartReportData.fromSnapshot(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
+    final quantity = _parseInt(data['quantity']);
+    final usedCount = _extractUsedCount(data);
+    final totalCount =
+        _extractTotalCount(data, quantity: quantity, usedCount: usedCount);
     return _SparePartReportData(
       id: doc.id,
       partName: _parseString(data['partName']) ?? 'Untitled Part',
       partId: _parseString(data['partId']),
       category: _parseString(data['category']),
-      quantity: _parseInt(data['quantity']),
+      quantity: quantity,
       minStock: _parseIntNullable(data['minStock']),
       cost: _parseDouble(data['cost']),
       price: _parseDouble(data['price']),
@@ -1275,6 +1553,8 @@ class _SparePartReportData {
       lastRestocked: _parseDate(data['lastRestocked']),
       lastUsed: _parseDate(data['lastUsed'] ?? data['usageDate']),
       lastNotes: _parseString(data['lastNotes']),
+      usedCount: usedCount,
+      totalCount: totalCount,
     );
   }
 }
@@ -1331,4 +1611,97 @@ DateTime? _parseDate(dynamic value) {
     }
   }
   return null;
+}
+
+int _aggregateUsage(dynamic value) {
+  if (value == null) return 0;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? 0;
+  if (value is Iterable) {
+    var total = 0;
+    for (final item in value) {
+      total += _aggregateUsage(item);
+    }
+    return total;
+  }
+  if (value is Map) {
+    int best = 0;
+    for (final key in const ['used', 'usedCount', 'quantity', 'qty', 'count', 'value', 'amount']) {
+      if (value.containsKey(key)) {
+        final parsed = _aggregateUsage(value[key]);
+        if (parsed > best) {
+          best = parsed;
+        }
+      }
+    }
+    return best;
+  }
+  return 0;
+}
+
+int _extractUsedCount(Map<String, dynamic> data) {
+  int best = 0;
+  for (final key in const [
+    'usedCount',
+    'usageCount',
+    'usageTotal',
+    'totalUsed',
+    'used',
+    'usedQty',
+    'usageQty',
+    'quantityUsed',
+    'consumed',
+  ]) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  for (final key in const ['usageHistory', 'usageLogs', 'usageRecords', 'usage']) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  return best;
+}
+
+int _extractTotalCount(Map<String, dynamic> data,
+    {required int quantity, required int usedCount}) {
+  int best = 0;
+  for (final key in const [
+    'totalCount',
+    'totalQuantity',
+    'totalSparePart',
+    'totalStock',
+    'initialQuantity',
+    'initialStock',
+    'startingQuantity',
+    'originalQuantity',
+    'totalUnits',
+    'total',
+    'overallQuantity',
+    'quantityTotal',
+  ]) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  if (best <= 0) {
+    final combined = usedCount + quantity;
+    if (combined > 0) {
+      best = combined;
+    }
+  }
+
+  if (best <= 0) {
+    best = quantity;
+  }
+
+  return best < 0 ? 0 : best;
 }

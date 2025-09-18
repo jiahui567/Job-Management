@@ -41,6 +41,9 @@ class SparePartController {
           unitType: data['unitType'] ?? '',
           description: data['description'] ?? '',
           quantity: data['quantity'] ?? 0,
+          minStock: data['minStock'] is int
+              ? data['minStock'] as int
+              : int.tryParse('${data['minStock']}') ?? 0,
           expectedDateNeeded: DateTime.parse(data['expectedDateNeeded']),
           requesterName: data['requesterName'] ?? '',
           department: data['department'] ?? '',
@@ -74,6 +77,9 @@ class SparePartController {
           'partName': data['partName'] ?? '',
           'partId': data['partId'] ?? '',
           'quantity': (data['quantity'] ?? 0),
+          'minStock': data['minStock'] is int
+              ? data['minStock'] as int
+              : int.tryParse('${data['minStock']}') ?? 0,
           'sellPrice': (data['sellPrice'] ?? 0).toDouble(),
           'category':data['category'] ?? '',
           'department':data['department']??'',
@@ -107,29 +113,39 @@ class SparePartController {
     try {
       final snap = await FirebaseFirestore.instance
           .collection('spare_parts')
-          .where('quantity', isGreaterThanOrEqualTo: 1)
-          .where('quantity', isLessThan: 10)
           .get();
 
       debugPrint('[fetchLowStockParts] docs: ${snap.size}');
-      for (final d in snap.docs) {
-        debugPrint('→ ${d.id} ${d.data()}');
-      }
 
-      return snap.docs.map((d) {
+      final List<Map<String, dynamic>> results = [];
+      for (final d in snap.docs) {
         final data = d.data();
-        return {
+        final qty = (data['quantity'] is int)
+            ? data['quantity'] as int
+            : int.tryParse('${data['quantity']}') ?? 0;
+        final minStock = (data['minStock'] is int)
+            ? data['minStock'] as int
+            : int.tryParse('${data['minStock']}') ?? 0;
+
+        if (qty <= 0 || minStock <= 0 || qty >= minStock) {
+          continue;
+        }
+
+        results.add({
           'id': d.id,
           'partName': data['partName'] ?? '',
           'partId': data['partId'] ?? '',
-          'quantity': (data['quantity'] ?? 0),
+          'quantity': qty,
+          'minStock': minStock,
           'sellPrice': (data['sellPrice'] ?? 0).toDouble(),
           'category': data['category'] ?? '',
           'department': data['department'] ?? '',
           'imageUrl': data['imageUrl'] ?? '',
-          'cost':(data['cost']??0).toDouble(),
-        };
-      }).toList();
+          'cost': (data['cost'] ?? 0).toDouble(),
+        });
+      }
+
+      return results;
     } catch (e, st) {
       debugPrint('[fetchLowStockParts] ERROR: $e\n$st');
       rethrow;
@@ -142,10 +158,48 @@ class SparePartController {
         .where('quantity', isEqualTo: 0)
         .get();
 
-    return snap.docs.map((d) => {
-      'id': d.id,
-      ...d.data(),
+    return snap.docs.map((d) {
+      final data = d.data();
+      return {
+        'id': d.id,
+        'partName': data['partName'] ?? '',
+        'partId': data['partId'] ?? '',
+        'quantity': 0,
+        'minStock': data['minStock'] is int
+            ? data['minStock'] as int
+            : int.tryParse('${data['minStock']}') ?? 0,
+        'sellPrice': (data['sellPrice'] ?? 0).toDouble(),
+        'category': data['category'] ?? '',
+        'department': data['department'] ?? '',
+        'imageUrl': data['imageUrl'] ?? '',
+        'cost': (data['cost'] ?? 0).toDouble(),
+      };
     }).toList();
+  }
+
+  Future<bool> partExists({String? partId, required String partName}) async {
+    try {
+      final collection = FirebaseFirestore.instance.collection('spare_parts');
+
+      if (partId != null && partId.trim().isNotEmpty) {
+        final snap = await collection
+            .where('partId', isEqualTo: partId.trim())
+            .limit(1)
+            .get();
+        if (snap.docs.isNotEmpty) {
+          return true;
+        }
+      }
+
+      final nameSnap = await collection
+          .where('partName', isEqualTo: partName.trim())
+          .limit(1)
+          .get();
+      return nameSnap.docs.isNotEmpty;
+    } catch (e, st) {
+      debugPrint('[partExists] ERROR: $e\n$st');
+      return false;
+    }
   }
 
   Future<void> restockSparePart({
@@ -157,17 +211,20 @@ class SparePartController {
   }) async {
     try {
       await FirebaseFirestore.instance.runTransaction((tx) async {
-        final docRef = FirebaseFirestore.instance.collection('spare_parts').doc(docId);
+        final docRef =
+            FirebaseFirestore.instance.collection('spare_parts').doc(docId);
         final snapshot = await tx.get(docRef);
 
         if (!snapshot.exists) {
           throw Exception("Spare part not found");
         }
 
-        final currentQty = (snapshot['quantity'] ?? 0) as int;
+        final data = snapshot.data() as Map<String, dynamic>?;
+        final currentQty = _asInt(data?['quantity']);
+        final updatedQty = currentQty + quantityToAdd;
 
         tx.update(docRef, {
-          'quantity': currentQty + quantityToAdd,
+          'quantity': updatedQty,
           'lastRestocked': DateTime.now().toIso8601String(),
           'requiredDate': requiredDate,
           if (warehouse != null) 'lastWarehouse': warehouse,
