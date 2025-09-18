@@ -320,7 +320,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                         controller: _searchCtrl,
                         onFieldSubmitted: (_) => _onSearchPressed(),
                         decoration: InputDecoration(
-                          hintText: 'Search by name or Part ID',
+                          hintText: 'Search by name',
                           enabledBorder: OutlineInputBorder(
                             borderSide: const BorderSide(
                               color: Color(0xFF021036),
@@ -565,18 +565,18 @@ class _PartTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
 
-                  if (partId.trim().isNotEmpty)
-                    Text(
-                      'Part ID: $partId',
-                      style: GoogleFonts.urbanist(
-                        fontSize: 12,
-                        color: const Color(0xFF57636C),
-                      ),
-                    ),
+                  // if (partId.trim().isNotEmpty)
+                  //   Text(
+                  //     'Part ID: $partId',
+                  //     style: GoogleFonts.urbanist(
+                  //       fontSize: 12,
+                  //       color: const Color(0xFF57636C),
+                  //     ),
+                  //   ),
                   Text(
                     'Category: $category',
                     style: GoogleFonts.urbanist(
-                      fontSize: 12,
+                      fontSize: 15,
                       color: Colors.grey,
                     ),
                   ),
@@ -584,7 +584,7 @@ class _PartTile extends StatelessWidget {
                     Text(
                       'Min Stock Level: ${minStock! > 0 ? '$minStock units' : 'Not set'}',
                       style: GoogleFonts.urbanist(
-                        fontSize: 12,
+                        fontSize: 15,
                         color: const Color(0xFF57636C),
                       ),
                     ),
