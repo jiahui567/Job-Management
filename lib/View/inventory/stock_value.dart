@@ -381,16 +381,14 @@ class _MetricCard extends StatelessWidget {
             title,
             style: GoogleFonts.urbanist(
                 fontSize: 20, fontWeight: FontWeight.w800, color: titleColor),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
           ),
           const SizedBox(height: 6),
           Text(
             subtitle,
             style: GoogleFonts.notoSans(
                 fontSize: 12, fontWeight: FontWeight.w500, color: const Color(0xFF384e58)),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            softWrap: true,
           ),
           if (trailingSmall != null) ...[
             const SizedBox(height: 6),
@@ -398,8 +396,7 @@ class _MetricCard extends StatelessWidget {
               trailingSmall!,
               style: GoogleFonts.urbanist(
                   fontSize: 11, fontWeight: FontWeight.w600, color: titleColor),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              softWrap: true,
             ),
           ],
         ],
