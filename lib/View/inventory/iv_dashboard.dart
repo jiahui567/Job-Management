@@ -505,7 +505,7 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
 
       if (quantity == 0) {
         outOfStock++;
-      } else if (quantity < _lowStockThreshold) {
+      } else if (0 < quantity && quantity < data['minStock']) {
         lowStock++;
       }
 
