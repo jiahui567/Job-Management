@@ -473,7 +473,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
-          initialValue: value,
+          value: value,
           validator: (v) {
             if (v == null) {
               final normalized = label.replaceAll('*', '').trim().toLowerCase();

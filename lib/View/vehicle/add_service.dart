@@ -649,9 +649,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                 ),
                                                               ),
                                                               title: Text(part['partName'] ?? 'No Name'),
-                                                              subtitle: Text(
-                                                                'Part ID: ${part['partId'] ?? '-'} • Stock: $qty • \$${((part['sellPrice'] ?? 0) as num).toStringAsFixed(2)}',
-                                                              ),
+
                                                               trailing: disabled
                                                                   ? const Chip(
                                                                 label: Text('Out of stock'),
