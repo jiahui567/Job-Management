@@ -296,19 +296,28 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       case InventoryReportType.usage:
         final referenceDate =
             data.lastUsed ?? data.requestedDate ?? data.expectedDateNeeded;
-        final usedCount = data.usedCount;
-        final totalCount = data.totalCount;
-        final computedRate =
-            totalCount > 0 ? (usedCount / totalCount) * 100 : null;
-        double? resolvedRate;
-        if (computedRate != null) {
-          resolvedRate = computedRate;
-        } else if (data.usageRate != null) {
-          final rawRate = data.usageRate!;
-          resolvedRate = rawRate <= 1 ? rawRate * 100 : rawRate;
+        final safeUsedCount = math.max(0, data.usedCount);
+        final combinedTotal =
+            safeUsedCount + math.max(0, data.quantity);
+        final rawPool = data.totalCount > 0 ? data.totalCount : combinedTotal;
+        final safePool = rawPool > 0 ? rawPool : 0;
+        final adjustedUsedCount =
+            safePool > 0 ? math.min(safeUsedCount, safePool) : safeUsedCount;
+
+        double resolvedRate;
+        if (safePool > 0) {
+          resolvedRate = (adjustedUsedCount / safePool) * 100;
+        } else {
+          final rawRate = data.usageRate;
+          resolvedRate = rawRate != null
+              ? (rawRate <= 1 ? rawRate * 100 : rawRate)
+              : 0;
         }
-        final status = _usageStatus(resolvedRate) ??
-            _stockStatus(data.quantity, data.minStock);
+
+        final status =
+            _usageStatus(resolvedRate) ?? _stockStatus(data.quantity, data.minStock);
+        final totalForDisplay = safePool > 0 ? safePool : 0;
+
         return _ReportEntry(
           type: type,
           partName: data.partName,
@@ -322,8 +331,8 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           usageRate: resolvedRate,
           minStock: data.minStock,
           status: status,
-          usedCount: usedCount,
-          totalCount: totalCount > 0 ? totalCount : null,
+          usedCount: adjustedUsedCount,
+          totalCount: totalForDisplay,
         );
     }
   }
@@ -462,14 +471,10 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
     String cleanUsage(double? value) => _formatUsageRate(value);
 
     String cleanUsagePair(int? used, int? total) {
-      final usedText = used == null
-          ? '0'
-          : _numberFormat.format(used);
-      if (total == null || total <= 0) {
-        return '$usedText / —';
-      }
-      final totalText = _numberFormat.format(total);
-      return '$usedText / $totalText';
+      final safeUsed = math.max(0, used ?? 0);
+      final safeTotal = math.max(0, total ?? 0);
+      return '${_numberFormat.format(safeUsed)} / '
+          '${_numberFormat.format(safeTotal)}';
     }
 
     switch (type) {
@@ -680,24 +685,21 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       value == null ? 'N/A' : _currencyFormat.format(value);
 
   String _formatUsageRate(double? value) {
-    if (value == null) return 'N/A';
-    final abs = value.abs();
+    final resolved = value ?? 0;
+    final abs = resolved.abs();
     final decimals = abs >= 100
         ? 0
         : abs >= 10
             ? 1
             : 2;
-    return '${value.toStringAsFixed(decimals)}%';
+    return '${resolved.toStringAsFixed(decimals)}%';
   }
 
   String _formatUsageRatio(int? used, int? total) {
-    final usedText = used == null
-        ? '0'
-        : _numberFormat.format(used);
-    if (total == null) {
-      return '$usedText / —';
-    }
-    return '$usedText / ${_numberFormat.format(total)}';
+    final safeUsed = math.max(0, used ?? 0);
+    final safeTotal = math.max(0, total ?? 0);
+    return '${_numberFormat.format(safeUsed)} / '
+        '${_numberFormat.format(safeTotal)}';
   }
 
 

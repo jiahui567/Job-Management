@@ -500,21 +500,27 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
     for (final doc in docs) {
       final data = doc.data();
       final quantity = _parseInt(data['quantity']);
+      final minStock = _parseInt(data['minStock']);
 
-      totalItems += quantity;
+      final safeQuantity = quantity > 0 ? quantity : 0;
+      totalItems += safeQuantity;
 
-      if (quantity == 0) {
+      if (safeQuantity <= 0) {
         outOfStock++;
-      } else if (quantity < _lowStockThreshold) {
-        lowStock++;
+      } else {
+        final effectiveThreshold =
+            minStock > 0 ? minStock : _lowStockThreshold;
+        if (safeQuantity < effectiveThreshold) {
+          lowStock++;
+        }
       }
 
       final unitValue = _resolveUnitValue(data);
-      totalValue += unitValue * quantity;
+      totalValue += unitValue * safeQuantity;
 
       final category = _parseCategory(data['category']);
       quantityByCategory[category] =
-          (quantityByCategory[category] ?? 0) + quantity;
+          (quantityByCategory[category] ?? 0) + safeQuantity;
     }
 
     final breakdown = _buildCategorySlices(quantityByCategory);
