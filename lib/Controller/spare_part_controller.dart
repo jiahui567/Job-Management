@@ -211,17 +211,20 @@ class SparePartController {
   }) async {
     try {
       await FirebaseFirestore.instance.runTransaction((tx) async {
-        final docRef = FirebaseFirestore.instance.collection('spare_parts').doc(docId);
+        final docRef =
+            FirebaseFirestore.instance.collection('spare_parts').doc(docId);
         final snapshot = await tx.get(docRef);
 
         if (!snapshot.exists) {
           throw Exception("Spare part not found");
         }
 
-        final currentQty = (snapshot['quantity'] ?? 0) as int;
+        final data = snapshot.data() as Map<String, dynamic>?;
+        final currentQty = _asInt(data?['quantity']);
+        final updatedQty = currentQty + quantityToAdd;
 
         tx.update(docRef, {
-          'quantity': currentQty + quantityToAdd,
+          'quantity': updatedQty,
           'lastRestocked': DateTime.now().toIso8601String(),
           'requiredDate': requiredDate,
           if (warehouse != null) 'lastWarehouse': warehouse,

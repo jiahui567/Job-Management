@@ -270,6 +270,8 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           usageRate: null,
           minStock: data.minStock,
           status: _stockStatus(data.quantity, data.minStock),
+          usedCount: null,
+          totalCount: null,
         );
       case InventoryReportType.restock:
         if (data.lastRestocked == null) {
@@ -288,10 +290,25 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           usageRate: null,
           minStock: data.minStock,
           status: 'Restocked',
+          usedCount: null,
+          totalCount: null,
         );
       case InventoryReportType.usage:
         final referenceDate =
             data.lastUsed ?? data.requestedDate ?? data.expectedDateNeeded;
+        final usedCount = data.usedCount;
+        final totalCount = data.totalCount;
+        final computedRate =
+            totalCount > 0 ? (usedCount / totalCount) * 100 : null;
+        double? resolvedRate;
+        if (computedRate != null) {
+          resolvedRate = computedRate;
+        } else if (data.usageRate != null) {
+          final rawRate = data.usageRate!;
+          resolvedRate = rawRate <= 1 ? rawRate * 100 : rawRate;
+        }
+        final status = _usageStatus(resolvedRate) ??
+            _stockStatus(data.quantity, data.minStock);
         return _ReportEntry(
           type: type,
           partName: data.partName,
@@ -302,10 +319,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
           stockValue: stockValue,
           referenceDate: referenceDate,
           notes: data.lastNotes,
-          usageRate: data.usageRate,
+          usageRate: resolvedRate,
           minStock: data.minStock,
-          status: _usageStatus(data.usageRate) ??
-              _stockStatus(data.quantity, data.minStock),
+          status: status,
+          usedCount: usedCount,
+          totalCount: totalCount > 0 ? totalCount : null,
         );
     }
   }
@@ -441,9 +459,17 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       return _dateFormat.format(value);
     }
 
-    String cleanUsage(double? value) {
-      if (value == null) return 'N/A';
-      return value.toStringAsFixed(2);
+    String cleanUsage(double? value) => _formatUsageRate(value);
+
+    String cleanUsagePair(int? used, int? total) {
+      final usedText = used == null
+          ? '0'
+          : _numberFormat.format(used);
+      if (total == null || total <= 0) {
+        return '$usedText / —';
+      }
+      final totalText = _numberFormat.format(total);
+      return '$usedText / $totalText';
     }
 
     switch (type) {
@@ -526,6 +552,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
             label: 'Quantity',
             valueBuilder: (entry) => cleanNumber(entry.quantity),
             isNumeric: true,
+          ),
+          _ReportColumn(
+            label: 'Used / Total',
+            valueBuilder: (entry) =>
+                cleanUsagePair(entry.usedCount, entry.totalCount),
           ),
           _ReportColumn(
             label: 'Usage Rate',
@@ -648,6 +679,28 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
   String _formatCurrencyValue(double? value) =>
       value == null ? 'N/A' : _currencyFormat.format(value);
 
+  String _formatUsageRate(double? value) {
+    if (value == null) return 'N/A';
+    final abs = value.abs();
+    final decimals = abs >= 100
+        ? 0
+        : abs >= 10
+            ? 1
+            : 2;
+    return '${value.toStringAsFixed(decimals)}%';
+  }
+
+  String _formatUsageRatio(int? used, int? total) {
+    final usedText = used == null
+        ? '0'
+        : _numberFormat.format(used);
+    if (total == null) {
+      return '$usedText / —';
+    }
+    return '$usedText / ${_numberFormat.format(total)}';
+  }
+
+
   String _formatStatusValue(String? status) {
     if (status == null || status.trim().isEmpty) return 'N/A';
     return status.trim();
@@ -751,8 +804,11 @@ class _IVInventoryReportWidgetState extends State<IVInventoryReportWidget> {
       case InventoryReportType.usage:
         rows
           ..add(_buildCardRow('Quantity', _formatNumberValue(entry.quantity)))
-          ..add(_buildCardRow('Usage rate',
-              entry.usageRate == null ? 'N/A' : entry.usageRate!.toStringAsFixed(2)))
+          ..add(_buildCardRow(
+              'Used vs total', _formatUsageRatio(entry.usedCount, entry.totalCount)))
+          ..add(_buildCardRow(
+              'Usage rate', _formatUsageRate(entry.usageRate)))
+
           ..add(_buildCardRow('Last activity', _formatDisplayDate(entry.referenceDate)))
           ..add(_buildCardRow('Stock value', _formatCurrencyValue(entry.stockValue)));
         break;
@@ -1405,6 +1461,8 @@ class _ReportEntry {
     required this.usageRate,
     required this.minStock,
     required this.status,
+    required this.usedCount,
+    required this.totalCount,
   });
 
   final InventoryReportType type;
@@ -1419,6 +1477,8 @@ class _ReportEntry {
   final double? usageRate;
   final int? minStock;
   final String? status;
+  final int? usedCount;
+  final int? totalCount;
 }
 
 class _ReportColumn {
@@ -1450,6 +1510,8 @@ class _SparePartReportData {
     required this.lastRestocked,
     required this.lastUsed,
     required this.lastNotes,
+    required this.usedCount,
+    required this.totalCount,
   });
 
   final String id;
@@ -1467,16 +1529,22 @@ class _SparePartReportData {
   final DateTime? lastRestocked;
   final DateTime? lastUsed;
   final String? lastNotes;
+  final int usedCount;
+  final int totalCount;
 
   factory _SparePartReportData.fromSnapshot(
       QueryDocumentSnapshot<Map<String, dynamic>> doc) {
     final data = doc.data();
+    final quantity = _parseInt(data['quantity']);
+    final usedCount = _extractUsedCount(data);
+    final totalCount =
+        _extractTotalCount(data, quantity: quantity, usedCount: usedCount);
     return _SparePartReportData(
       id: doc.id,
       partName: _parseString(data['partName']) ?? 'Untitled Part',
       partId: _parseString(data['partId']),
       category: _parseString(data['category']),
-      quantity: _parseInt(data['quantity']),
+      quantity: quantity,
       minStock: _parseIntNullable(data['minStock']),
       cost: _parseDouble(data['cost']),
       price: _parseDouble(data['price']),
@@ -1487,6 +1555,8 @@ class _SparePartReportData {
       lastRestocked: _parseDate(data['lastRestocked']),
       lastUsed: _parseDate(data['lastUsed'] ?? data['usageDate']),
       lastNotes: _parseString(data['lastNotes']),
+      usedCount: usedCount,
+      totalCount: totalCount,
     );
   }
 }
@@ -1543,4 +1613,97 @@ DateTime? _parseDate(dynamic value) {
     }
   }
   return null;
+}
+
+int _aggregateUsage(dynamic value) {
+  if (value == null) return 0;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? 0;
+  if (value is Iterable) {
+    var total = 0;
+    for (final item in value) {
+      total += _aggregateUsage(item);
+    }
+    return total;
+  }
+  if (value is Map) {
+    int best = 0;
+    for (final key in const ['used', 'usedCount', 'quantity', 'qty', 'count', 'value', 'amount']) {
+      if (value.containsKey(key)) {
+        final parsed = _aggregateUsage(value[key]);
+        if (parsed > best) {
+          best = parsed;
+        }
+      }
+    }
+    return best;
+  }
+  return 0;
+}
+
+int _extractUsedCount(Map<String, dynamic> data) {
+  int best = 0;
+  for (final key in const [
+    'usedCount',
+    'usageCount',
+    'usageTotal',
+    'totalUsed',
+    'used',
+    'usedQty',
+    'usageQty',
+    'quantityUsed',
+    'consumed',
+  ]) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  for (final key in const ['usageHistory', 'usageLogs', 'usageRecords', 'usage']) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  return best;
+}
+
+int _extractTotalCount(Map<String, dynamic> data,
+    {required int quantity, required int usedCount}) {
+  int best = 0;
+  for (final key in const [
+    'totalCount',
+    'totalQuantity',
+    'totalSparePart',
+    'totalStock',
+    'initialQuantity',
+    'initialStock',
+    'startingQuantity',
+    'originalQuantity',
+    'totalUnits',
+    'total',
+    'overallQuantity',
+    'quantityTotal',
+  ]) {
+    final parsed = _aggregateUsage(data[key]);
+    if (parsed > best) {
+      best = parsed;
+    }
+  }
+
+  if (best <= 0) {
+    final combined = usedCount + quantity;
+    if (combined > 0) {
+      best = combined;
+    }
+  }
+
+  if (best <= 0) {
+    best = quantity;
+  }
+
+  return best < 0 ? 0 : best;
 }

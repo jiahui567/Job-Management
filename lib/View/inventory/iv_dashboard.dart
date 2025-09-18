@@ -139,13 +139,18 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                   ),
                   value: totalSpareParts,
                   label: 'Total Spare Parts',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          IVTotalSparePartWidget(filter: "all"),
-                    ),
-                  ),
+                  onTap: () async {
+                    final changed = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            IVTotalSparePartWidget(filter: "all"),
+                      ),
+                    );
+                    if (changed == true && mounted) {
+                      setState(() {});
+                    }
+                  },
                 ),
                 const SizedBox(width: 16),
                 _StatTile(
@@ -157,13 +162,18 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                   ),
                   value: lowStockItems,
                   label: 'Low Stock Items',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          IVTotalSparePartWidget(filter: "lowStock"),
-                    ),
-                  ),
+                  onTap: () async {
+                    final changed = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            IVTotalSparePartWidget(filter: "lowStock"),
+                      ),
+                    );
+                    if (changed == true && mounted) {
+                      setState(() {});
+                    }
+                  },
                 ),
                 const SizedBox(width: 16),
                 _StatTile(
@@ -175,13 +185,18 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                   ),
                   value: outOfStockItems,
                   label: 'Out of Stock',
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          IVTotalSparePartWidget(filter: "outOfStock"),
-                    ),
-                  ),
+                  onTap: () async {
+                    final changed = await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) =>
+                            IVTotalSparePartWidget(filter: "outOfStock"),
+                      ),
+                    );
+                    if (changed == true && mounted) {
+                      setState(() {});
+                    }
+                  },
                 ),
                 const SizedBox(width: 16),
                 _StatTile(
@@ -193,13 +208,16 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                   ),
                   value: stockValue,
                   label: 'Stock Value',
-                  onTap: () {
-                    Navigator.push(
+                  onTap: () async {
+                    final changed = await Navigator.push(
                       context,
                       MaterialPageRoute(
                         builder: (context) => const IVStockValueWidget(),
                       ),
                     );
+                    if (changed == true && mounted) {
+                      setState(() {});
+                    }
                   },
                 ),
               ],
@@ -231,12 +249,15 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                       ),
                       label: 'Request New Parts',
                       onTap: () async {
-                        Navigator.push(
+                        final created = await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => IVAddNewPartsWidget(),
                           ),
                         );
+                        if (created == true && mounted) {
+                          setState(() {});
+                        }
                       },
                     ),
                     _ActionCard(
@@ -247,13 +268,18 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                         color: Color(0xFF556170),
                       ),
                       label: 'View Inventory List',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              IVTotalSparePartWidget(filter: "all"),
-                        ),
-                      ),
+                      onTap: () async {
+                        final changed = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                IVTotalSparePartWidget(filter: "all"),
+                          ),
+                        );
+                        if (changed == true && mounted) {
+                          setState(() {});
+                        }
+                      },
                     ),
                     _ActionCard(
                       borderColor: const Color(0xFF2A3347),
@@ -263,13 +289,18 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                         color: Color(0xFF556170),
                       ),
                       label: 'Check Low Stock',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              IVTotalSparePartWidget(filter: "lowStock"),
-                        ),
-                      ),
+                      onTap: () async {
+                        final changed = await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) =>
+                                IVTotalSparePartWidget(filter: "lowStock"),
+                          ),
+                        );
+                        if (changed == true && mounted) {
+                          setState(() {});
+                        }
+                      },
                     ),
                     _ActionCard(
                       borderColor: const Color(0xFF2A3347),
@@ -280,7 +311,7 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
                       ),
                       label: 'Generate Report',
                       onTap: () async {
-                        Navigator.push(
+                        await Navigator.push(
                           context,
                           MaterialPageRoute(
                             builder: (context) => IVInventoryReportWidget(),

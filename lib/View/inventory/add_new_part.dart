@@ -179,7 +179,6 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
       _parts[index].imageBase64 = null;
     });
   }
-
   bool _validateAllParts() {
     for (var i = 0; i < _parts.length; i++) {
       final form = _parts[i].formKey.currentState;
@@ -473,7 +472,9 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
         ),
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
+
           value: value,
+
           validator: (v) {
             if (v == null) {
               final normalized = label.replaceAll('*', '').trim().toLowerCase();
@@ -682,6 +683,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                 return null;
               },
             ),
+
             // const SizedBox(height: 16),
             // _buildTextField(
             //   label: 'Part ID / Number *',
@@ -694,7 +696,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
             //     }
             //     return null;
             //   },
-            // ),
+            //
             const SizedBox(height: 16),
             _buildDropdown(
               label: 'Category *',
@@ -704,6 +706,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
               onChanged: (val) => setState(() => entry.category = val),
             ),
             const SizedBox(height: 16),
+
             // _buildDropdown(
             //   label: 'Unit Type *',
             //   hint: 'Select unit type',
@@ -975,6 +978,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                         ),
                       ),
                     ],
+
                   ),
                 ),
                 const SizedBox(height: 24),
