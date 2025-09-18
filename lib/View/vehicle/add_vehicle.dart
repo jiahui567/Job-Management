@@ -905,6 +905,8 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
                                               selection: newValue.selection,
                                             );
                                           }),
+                                        FilteringTextInputFormatter.deny(
+                                            RegExp(r'\s')),
                                       ],
                                     ),
                                     SizedBox(height:8),

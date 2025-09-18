@@ -277,13 +277,12 @@ class _LoginPageState extends State<LoginPage> {
                             setState(() => _passwordVisible = !_passwordVisible),
                       ),
                     ),
-                    validator: (v) =>
-                    (v == null || v.length < 6) ? "Min 6 chars" : null,
+
                   ),
                   const SizedBox(height: 16),
 
                   if (_error != null)
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text("Incorrect credential, please try again", style: const TextStyle(color: Colors.red)),
 
                   const SizedBox(height: 16),
 
