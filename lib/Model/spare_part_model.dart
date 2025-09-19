@@ -5,6 +5,7 @@ class SparePart {
   final String unitType;
   final String description;
   final int quantity;
+  final int minStock;
   final DateTime expectedDateNeeded,requestedDate;
   final String requesterName;
   final String department;
@@ -22,6 +23,7 @@ class SparePart {
     required this.unitType,
     required this.description,
     required this.quantity,
+    required this.minStock,
     required this.expectedDateNeeded,
     required this.requestedDate,
     required this.requesterName,
@@ -40,6 +42,7 @@ class SparePart {
     'unitType': unitType,
     'description': description,
     'quantity': quantity,
+    'minStock': minStock,
     'expectedDateNeeded': expectedDateNeeded.toIso8601String(),
     'requesterName': requesterName,
     'department': department,

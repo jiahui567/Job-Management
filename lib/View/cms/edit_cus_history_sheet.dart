@@ -95,7 +95,6 @@ class _CRMEditHistorySheetState extends State<CRMEditHistorySheet> {
           }
         }
       }
-      // 确保当前已有值也在选项里
       if ((_serviceType ?? '').isNotEmpty) set.add(_serviceType!);
 
       if (mounted) {
@@ -116,27 +115,180 @@ class _CRMEditHistorySheetState extends State<CRMEditHistorySheet> {
     }
   }
 
+  Widget _datePickerBuilder(BuildContext ctx, Widget? child) {
+    final base = Theme.of(ctx);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: const ColorScheme.light(
+          primary: _C.accent,
+          onPrimary: Colors.white,
+          onSurface: _C.header,
+          surface: Colors.white,
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: _C.accent),
+        ),
+        datePickerTheme: DatePickerThemeData(
+          headerBackgroundColor: _C.header,
+          headerForegroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          dayForegroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : _C.header,
+          ),
+          todayBorder: const BorderSide(color: _C.accent),
+          todayForegroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : _C.accent,
+          ),
+          todayBackgroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? _C.accent
+                : Colors.transparent,
+          ),
+          dayOverlayColor: const WidgetStatePropertyAll(_C.accent),
+        ),
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
+      ),
+      child: child!,
+    );
+  }
+
+  Widget _timePickerBuilder(BuildContext ctx, Widget? child) {
+    final base = Theme.of(ctx);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: const ColorScheme.light(
+          primary: _C.hint,
+          onPrimary: Colors.white,
+          onSurface: _C.header,
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: _C.hint),
+        ),
+        timePickerTheme: TimePickerThemeData(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          dialHandColor: Colors.black,
+          dialBackgroundColor: _C.hint,
+          hourMinuteColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _C.accent : Colors.white,
+          ),
+          hourMinuteTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : _C.header,
+          ),
+          dayPeriodColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _C.accent : Colors.white,
+          ),
+          dayPeriodTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : _C.header,
+          ),
+        ),
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
+      ),
+      child: child!,
+    );
+  }
+
   Future<void> _pickDateTime() async {
-    final d = await showDatePicker(
+    final now = DateTime.now().toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _picked,
+      initialDate: _picked.isAfter(today) ? today : _picked,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      lastDate: today,
+      builder: _datePickerBuilder,
+      selectableDayPredicate: (d) => !d.isAfter(today),
     );
-    if (d == null) return;
-    final t = await showTimePicker(
+    if (pickedDate == null) return;
+
+    final initialTime = DateUtils.isSameDay(pickedDate, today)
+        ? TimeOfDay.fromDateTime(_picked.isAfter(now) ? now : _picked)
+        : TimeOfDay.fromDateTime(_picked);
+
+    final pickedTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_picked),
+      initialTime: initialTime,
+      builder: _timePickerBuilder,
     );
-    setState(() {
-      _picked = DateTime(
-        d.year,
-        d.month,
-        d.day,
-        t?.hour ?? _picked.hour,
-        t?.minute ?? _picked.minute,
+    if (pickedTime == null) return;
+
+    var newDt = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+
+    if (DateUtils.isSameDay(newDt, today) && newDt.isAfter(now)) {
+      await _showFutureTimeDialog();
+      newDt = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        now.hour,
+        now.minute,
       );
-    });
+    }
+
+    setState(() => _picked = newDt);
+  }
+
+  Future<void> _showFutureTimeDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final base = Theme.of(ctx);
+        return Theme(
+          data: base.copyWith(
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: _C.accent),
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          child: AlertDialog(
+            titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            title: const Row(
+              children: [
+                Icon(Icons.info_outline, color: _C.header),
+                SizedBox(width: 8),
+                Text(
+                  'Invalid time',
+                  style: TextStyle(
+                    color: _C.header,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Future time is not allowed.',
+              style: TextStyle(color: Colors.black87),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _save() async {

@@ -1,20 +1,28 @@
-// add_cus_history_sheet.dart
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Local palette (kept here to avoid circular imports)
+import '../../Controller/cus_history_controller.dart';
+import '../../Model/cus_history_model.dart';
+
 class _C {
   static const bg = Colors.white;
-  static const header = Color(0xFF021036); // richDimmBlue
+  static const header = Color(0xFF021036);
   static const card = Color(0xFFF0F3F6);
   static const fieldFill = Color(0xFFF4F6F8);
   static const fieldBorder = Color(0xFFE3E6EA);
-  static const accent = Color(0xFF305D72); // steelTeal
-  static const danger = Color(0xFFCB3E49); // imperialRed
+  static const accent = Color(0xFF305D72);
+  static const danger = Color(0xFFCB3E49);
   static const divider = Color(0xFFEAECEE);
   static const shadow = Color(0x14000000);
   static const hint = Color(0xFF8D96A0);
+}
+
+class _ServiceOption {
+  final String type;
+  final DateTime? date;
+
+  const _ServiceOption(this.type, this.date);
 }
 
 class CRMAddNewHistorySheet extends StatefulWidget {
@@ -26,30 +34,27 @@ class CRMAddNewHistorySheet extends StatefulWidget {
   State<CRMAddNewHistorySheet> createState() => _CRMAddNewHistorySheetState();
 }
 
-///
-/// Fixed-height, scrollable bottom sheet:
-/// - min==max keeps constant height
-/// - internal ListView scrolls; sheet itself never stretches
-///
 class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
   final _formKey = GlobalKey<FormState>();
   final _staffCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   DateTime _picked = DateTime.now();
 
-  String? _serviceType;
+  _ServiceOption? _selectedService;
   String? _channel;
 
   bool _showServiceMenu = false;
   bool _showChannelMenu = false;
 
-  List<String> _serviceTypeOptions = const [];
+  List<_ServiceOption> _serviceOptions = const [];
   bool _loadingTypes = true;
+
+  final _history = HistoryController();
 
   @override
   void initState() {
     super.initState();
-    _loadServiceTypesForCustomer();
+    _loadServiceOptionsForCustomer();
   }
 
   @override
@@ -59,8 +64,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
     super.dispose();
   }
 
-  /// Only current customer's historical service types
-  Future<void> _loadServiceTypesForCustomer() async {
+  Future<void> _loadServiceOptionsForCustomer() async {
     try {
       final vehiclesSnap = await FirebaseFirestore.instance
           .collection('vehicles')
@@ -68,90 +72,270 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
           .get();
 
       if (vehiclesSnap.docs.isEmpty) {
-        if (mounted)
+        if (mounted) {
           setState(() {
-            _serviceTypeOptions = [];
+            _serviceOptions = const [];
             _loadingTypes = false;
           });
+        }
         return;
       }
 
       final vehicleIds = vehiclesSnap.docs.map((d) => d.id).toList();
-      final set = <String>{};
+      final List<_ServiceOption> collected = [];
+      final Set<String> seenKeys = {}; // (type|yyyy-mm-dd)
 
-      // Firestore whereIn limit is 10
+      String dayKey(DateTime d) {
+        final mm = d.month.toString().padLeft(2, '0');
+        final dd = d.day.toString().padLeft(2, '0');
+        return '${d.year}-$mm-$dd';
+      }
+
       for (var i = 0; i < vehicleIds.length; i += 10) {
-        final chunk = vehicleIds.sublist(
-          i,
-          (i + 10).clamp(0, vehicleIds.length),
-        );
+        final end = (i + 10 <= vehicleIds.length) ? i + 10 : vehicleIds.length;
+        final chunk = vehicleIds.sublist(i, end);
+
         final servicesSnap = await FirebaseFirestore.instance
             .collection('services')
             .where('vehicleId', whereIn: chunk)
             .get();
 
         for (final d in servicesSnap.docs) {
-          final st = (d.data()['serviceType'] ?? '').toString().trim();
-          if (st.isNotEmpty) set.add(st);
+          final data = d.data();
+          final type = (data['serviceType'] ?? '').toString().trim();
+          if (type.isEmpty) continue;
+
+          final ts = data['serviceDate'];
+          final dt = (ts is Timestamp) ? ts.toDate() : null;
+
+          final key = (dt == null) ? 'null:$type' : '${dayKey(dt)}:$type';
+          if (seenKeys.add(key)) {
+            collected.add(_ServiceOption(type, dt));
+          }
         }
       }
 
+      collected.sort((a, b) {
+        final ad = a.date ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bd = b.date ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final cmp = bd.compareTo(ad);
+        if (cmp != 0) return cmp;
+        return a.type.toLowerCase().compareTo(b.type.toLowerCase());
+      });
+
       if (mounted) {
-        final list = set.toList()..sort();
         setState(() {
-          _serviceTypeOptions = list;
+          _serviceOptions = collected;
           _loadingTypes = false;
         });
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() {
-          _serviceTypeOptions = [];
+          _serviceOptions = const [];
           _loadingTypes = false;
         });
+      }
     }
   }
 
   Future<void> _pickDateTime() async {
-    final d = await showDatePicker(
+    final now = DateTime.now().toLocal();
+    final today = DateTime(now.year, now.month, now.day);
+
+    final pickedDate = await showDatePicker(
       context: context,
-      initialDate: _picked,
+      initialDate: today,
+
+      ///Assume is today
       firstDate: DateTime(2020),
-      lastDate: DateTime(2100),
+      lastDate: today,
+
+      ///Cannot over today
+      builder: _datePickerBuilder,
+      selectableDayPredicate: (d) => !d.isAfter(today),
     );
-    if (d == null) return;
-    final t = await showTimePicker(
+    if (pickedDate == null) return;
+
+    final initialTime = DateUtils.isSameDay(pickedDate, today)
+        ? TimeOfDay.fromDateTime(_picked.isAfter(now) ? now : _picked)
+        : TimeOfDay.fromDateTime(_picked);
+
+    final pickedTime = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay.fromDateTime(_picked),
+      initialTime: initialTime,
+      builder: _timePickerBuilder,
     );
-    setState(() {
-      _picked = DateTime(
-        d.year,
-        d.month,
-        d.day,
-        t?.hour ?? _picked.hour,
-        t?.minute ?? _picked.minute,
+    if (pickedTime == null) return;
+
+    var newDt = DateTime(
+      pickedDate.year,
+      pickedDate.month,
+      pickedDate.day,
+      pickedTime.hour,
+      pickedTime.minute,
+    );
+
+    if (DateUtils.isSameDay(newDt, today) && newDt.isAfter(now)) {
+      await _showFutureTimeDialog();
+      newDt = DateTime(
+        pickedDate.year,
+        pickedDate.month,
+        pickedDate.day,
+        now.hour,
+        now.minute,
       );
-    });
+    }
+
+    setState(() => _picked = newDt);
   }
 
   Future<void> _save() async {
     final ok = _formKey.currentState?.validate() ?? false;
     if (!ok) return;
 
-    final payload = {
-      'customerId': widget.customerId,
-      'createdAt': Timestamp.fromDate(_picked),
-      // "last interaction"
-      'staffName': _staffCtrl.text.trim(),
-      'serviceType': _serviceType!.trim(),
-      'communicationMethod': _channel!.trim(),
-      // call|sms|whatsapp|email|inperson
-      'description': _notesCtrl.text.trim(),
-    };
+    final entry = HistoryEntry(
+      id: '',
+      customerId: widget.customerId,
+      staffName: _staffCtrl.text.trim(),
+      serviceType: _selectedService!.type.trim(),
+      communicationMethod: _channel!.trim(),
+      description: _notesCtrl.text.trim(),
+      createdAt: Timestamp.fromDate(_picked),
+    );
 
-    await FirebaseFirestore.instance.collection('communication').add(payload);
-    if (mounted) Navigator.pop(context);
+    await _history.addHistory(entry);
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  Future<void> _showFutureTimeDialog() async {
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        final base = Theme.of(ctx);
+        return Theme(
+          data: base.copyWith(
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: _C.accent),
+            ),
+            dialogTheme: DialogThemeData(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          child: AlertDialog(
+            titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            title: Row(
+              children: const [
+                Icon(Icons.info_outline, color: _C.header),
+                SizedBox(width: 8),
+                Text(
+                  'Invalid time',
+                  style: TextStyle(
+                    color: _C.header,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            content: const Text(
+              'Future time is not allowed.',
+              style: TextStyle(color: Colors.black87),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  ///UI Helpers
+  Widget _datePickerBuilder(BuildContext ctx, Widget? child) {
+    final base = Theme.of(ctx);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: const ColorScheme.light(
+          primary: _C.accent,
+          onPrimary: Colors.white,
+          onSurface: _C.header,
+          surface: Colors.white,
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: _C.accent),
+        ),
+        datePickerTheme: DatePickerThemeData(
+          headerBackgroundColor: _C.header,
+          headerForegroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          dayForegroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : _C.header,
+          ),
+          todayBorder: const BorderSide(color: _C.accent),
+          todayForegroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? Colors.white
+                : _C.accent,
+          ),
+          todayBackgroundColor: WidgetStateColor.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? _C.accent
+                : Colors.transparent,
+          ),
+          dayOverlayColor: const WidgetStatePropertyAll(_C.accent),
+        ),
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
+      ),
+      child: child!,
+    );
+  }
+
+  Widget _timePickerBuilder(BuildContext ctx, Widget? child) {
+    final base = Theme.of(ctx);
+    return Theme(
+      data: base.copyWith(
+        colorScheme: const ColorScheme.light(
+          primary: _C.hint,
+          onPrimary: Colors.white,
+          onSurface: _C.header,
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(foregroundColor: _C.hint),
+        ),
+        timePickerTheme: TimePickerThemeData(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          dialHandColor: Colors.black,
+          dialBackgroundColor: _C.hint,
+          hourMinuteColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _C.accent : Colors.white,
+          ),
+          hourMinuteTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : _C.header,
+          ),
+          dayPeriodColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? _C.accent : Colors.white,
+          ),
+          dayPeriodTextColor: WidgetStateColor.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? Colors.white : _C.header,
+          ),
+        ),
+        dialogTheme: const DialogThemeData(backgroundColor: Colors.white),
+      ),
+      child: child!,
+    );
   }
 
   String _fmt(DateTime dt) {
@@ -177,6 +361,32 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
     return '$m $d, $y, $hh:$mm';
   }
 
+  String _fmtDate(DateTime dt) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final m = months[dt.month - 1];
+    final d = dt.day.toString().padLeft(2, '0');
+    final y = dt.year;
+    return '$m $d, $y';
+  }
+
+  String _serviceDisplay(_ServiceOption opt) {
+    final when = opt.date != null ? _fmtDate(opt.date!) : '—';
+    return '${opt.type} — $when';
+  }
+
   InputDecoration _input(String? hint, {Widget? suffix}) => InputDecoration(
     hintText: hint,
     hintStyle: const TextStyle(color: _C.hint),
@@ -193,6 +403,39 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
     ),
     suffixIcon: suffix,
   );
+
+  String _channelLabel(String? v) {
+    switch (v) {
+      case 'call':
+        return 'Call';
+      case 'sms':
+        return 'SMS';
+      case 'whatsapp':
+        return 'WhatsApp';
+      case 'email':
+        return 'Email';
+      case 'inperson':
+        return 'In-Person';
+      default:
+        return '';
+    }
+  }
+
+  Widget _channelTile({
+    required String label,
+    required String value,
+    required Widget icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return ListTile(
+      dense: true,
+      leading: icon,
+      title: Text(label),
+      trailing: selected ? const Icon(Icons.check, color: _C.accent) : null,
+      onTap: onTap,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +487,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                 ),
                 const Divider(height: 1, color: _C.divider),
 
-                // Scrollable content
+                /// Content
                 Expanded(
                   child: Form(
                     key: _formKey,
@@ -288,13 +531,12 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                           ),
                         ),
 
-                        // -------- Type of Service (inline picker) ----------
-                        FormField<String>(
+                        ///Service Type
+                        FormField<_ServiceOption>(
                           validator: (_) =>
-                              _serviceType == null ? 'Required' : null,
+                              _selectedService == null ? 'Required' : null,
                           builder: (state) {
-                            final empty =
-                                _serviceType == null || _serviceType!.isEmpty;
+                            final empty = _selectedService == null;
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -308,7 +550,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                       });
                                     },
                                     child: InputDecorator(
-                                      isEmpty: empty, // <-- shows hint
+                                      isEmpty: empty,
                                       decoration: _input(
                                         'Select service type',
                                         suffix: Icon(
@@ -318,7 +560,14 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                           color: Colors.black45,
                                         ),
                                       ),
-                                      child: Text(empty ? '' : _serviceType!),
+                                      child: empty
+                                          ? const SizedBox.shrink()
+                                          : Text(
+                                              _serviceDisplay(
+                                                _selectedService!,
+                                              ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
                                     ),
                                   ),
                                 ),
@@ -333,7 +582,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                                   CircularProgressIndicator(),
                                             ),
                                           )
-                                        : (_serviceTypeOptions.isEmpty)
+                                        : (_serviceOptions.isEmpty)
                                         ? Padding(
                                             padding: const EdgeInsets.all(16),
                                             child: Text(
@@ -347,18 +596,27 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                             shrinkWrap: true,
                                             physics:
                                                 const NeverScrollableScrollPhysics(),
-                                            itemCount:
-                                                _serviceTypeOptions.length,
+                                            itemCount: _serviceOptions.length,
                                             separatorBuilder: (_, __) =>
                                                 const Divider(height: 1),
                                             itemBuilder: (_, i) {
-                                              final value =
-                                                  _serviceTypeOptions[i];
+                                              final opt = _serviceOptions[i];
                                               final selected =
-                                                  value == _serviceType;
+                                                  _selectedService?.type ==
+                                                      opt.type &&
+                                                  _selectedService?.date ==
+                                                      opt.date;
                                               return ListTile(
                                                 dense: true,
-                                                title: Text(value),
+                                                title: Text(opt.type),
+                                                subtitle: Text(
+                                                  opt.date != null
+                                                      ? _fmtDate(opt.date!)
+                                                      : '—',
+                                                  style: const TextStyle(
+                                                    color: _C.hint,
+                                                  ),
+                                                ),
                                                 trailing: selected
                                                     ? const Icon(
                                                         Icons.check,
@@ -367,24 +625,24 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                                     : null,
                                                 onTap: () {
                                                   setState(() {
-                                                    _serviceType = value;
+                                                    _selectedService = opt;
                                                     _showServiceMenu = false;
                                                   });
-                                                  state.didChange(value);
+                                                  state.didChange(opt);
                                                 },
                                               );
                                             },
                                           ),
                                   ),
                                 if (state.hasError)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
+                                  const Padding(
+                                    padding: EdgeInsets.only(
                                       left: 8,
                                       bottom: 8,
                                     ),
                                     child: Text(
-                                      state.errorText!,
-                                      style: const TextStyle(
+                                      'Required',
+                                      style: TextStyle(
                                         color: Colors.red,
                                         fontSize: 12,
                                       ),
@@ -395,7 +653,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                           },
                         ),
 
-                        // -------- Communication Method (inline picker) -----
+                        ///Communication Method
                         FormField<String>(
                           validator: (_) =>
                               _channel == null ? 'Required' : null,
@@ -414,7 +672,7 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                       });
                                     },
                                     child: InputDecorator(
-                                      isEmpty: empty, // <-- shows hint
+                                      isEmpty: empty,
                                       decoration: _input(
                                         'Select communication method',
                                         suffix: Icon(
@@ -523,14 +781,14 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
                                     ),
                                   ),
                                 if (state.hasError)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
+                                  const Padding(
+                                    padding: EdgeInsets.only(
                                       left: 8,
                                       bottom: 8,
                                     ),
                                     child: Text(
-                                      state.errorText!,
-                                      style: const TextStyle(
+                                      'Required',
+                                      style: TextStyle(
                                         color: Colors.red,
                                         fontSize: 12,
                                       ),
@@ -601,39 +859,6 @@ class _CRMAddNewHistorySheetState extends State<CRMAddNewHistorySheet> {
           ),
         );
       },
-    );
-  }
-
-  String _channelLabel(String? v) {
-    switch (v) {
-      case 'call':
-        return 'Call';
-      case 'sms':
-        return 'SMS';
-      case 'whatsapp':
-        return 'WhatsApp';
-      case 'email':
-        return 'Email';
-      case 'inperson':
-        return 'In-Person';
-      default:
-        return '';
-    }
-  }
-
-  Widget _channelTile({
-    required String label,
-    required String value,
-    required Widget icon,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      dense: true,
-      leading: icon,
-      title: Text(label),
-      trailing: selected ? const Icon(Icons.check, color: _C.accent) : null,
-      onTap: onTap,
     );
   }
 }

@@ -189,7 +189,7 @@ class _IVSparePartDetailsWidgetState extends State<IVSparePartDetailsWidget> {
                             padding: const EdgeInsets.all(16),
                             child: Column(
                               children: [
-                                _infoRow('Part No.:', partNo),
+                                // _infoRow('Part No.:', partNo),
                                 _infoRow('Category:', category),
                               ],
                             ),

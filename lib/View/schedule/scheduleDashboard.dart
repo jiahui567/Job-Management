@@ -152,16 +152,10 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                   );
                                 }
 
-                                final serviceData =
-                                    serviceSnapshot.data!.data()
-                                        as Map<String, dynamic>?;
-
-                                final serviceType = toTitleCase(
-                                  serviceData?['serviceType'] ?? '-',
-                                );
-
-                                final vehicleId =
-                                    serviceData?['vehicleId'] ?? '';
+                                final serviceData = serviceSnapshot.data!.data() as Map<String, dynamic>?;
+                                final serviceType = toTitleCase(serviceData?['serviceType'] ?? '-');
+                                final vehicleId = serviceData?['vehicleId'] ?? '';
+                                final remarks = serviceData?['remarks'] ?? ''; // Get the job description
 
                                 return FutureBuilder<DocumentSnapshot>(
                                   future: FirebaseFirestore.instance
@@ -191,12 +185,11 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleData?['model'] ?? '-',
                                     );
 
-                                    // Convert assignDateTime to 12-hour format
-                                    final assignTime = TimeOfDay.fromDateTime(
-                                      job.assignDateTime,
-                                    );
 
-                                    final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
+                                    final serviceDate =
+                                        (serviceData?['serviceDate']
+                                                as Timestamp?)
+                                            ?.toDate();
 
                                     final vehicleDisplay = '$brand $model';
                                     final jobWithDetails = job.copyWith(
@@ -204,13 +197,18 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       vehicleModel: vehicleDisplay,
                                       carPlate: plateNumber,
                                       jobType: serviceType,
+                                      jobDescription: remarks,
                                       reportedDateTime: serviceDate ?? job.reportedDateTime,
                                     );
 
-                                    final formattedDate = jobWithDetails.reportedDateTime != null
-                                        ? DateFormat('dd/MM/yyyy || hh:mm a').format(jobWithDetails.reportedDateTime!)
+                                    final formattedDate =
+                                        jobWithDetails.reportedDateTime != null
+                                        ? DateFormat(
+                                            'dd/MM/yyyy || hh:mm a',
+                                          ).format(
+                                            jobWithDetails.reportedDateTime!,
+                                          )
                                         : 'N/A';
-
 
                                     return Padding(
                                       padding: const EdgeInsets.only(
@@ -623,8 +621,8 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
               padding: EdgeInsets.all(16),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: Image.network(
-                  job.imageUrl ?? 'https://picsum.photos/90/90',
+                child: Image.asset(
+                  'assets/images/defaultJob.jpeg',
                   width: 90,
                   height: 90,
                   fit: BoxFit.cover,
@@ -714,13 +712,29 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                             if (job.jobStatus == 'Pending' ||
                                 job.jobStatus == 'Progressing' ||
                                 job.jobStatus == 'Done') {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) =>
-                                      WSJobLogWidget(job: job),
-                                ),
-                              );
+                              // Fetch service data to get complete job information
+                              FirebaseFirestore.instance
+                                  .collection('services')
+                                  .doc(job.serviceId)
+                                  .get()
+                                  .then((serviceDoc) {
+                                final serviceData = serviceDoc.data() as Map<String, dynamic>?;
+                                final remarks = serviceData?['remarks'] ?? '';
+                                final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
+
+                                // Create updated job with complete information
+                                final updatedJob = job.copyWith(
+                                  jobDescription: remarks,
+                                  reportedDateTime: serviceDate,
+                                );
+
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => WSJobLogWidget(job: updatedJob),
+                                  ),
+                                );
+                              });
                             }
                           },
                           style: ElevatedButton.styleFrom(
