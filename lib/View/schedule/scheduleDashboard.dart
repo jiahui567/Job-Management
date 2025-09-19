@@ -20,6 +20,7 @@ class ScheduleDashboard extends StatefulWidget {
 class _ScheduleDashboardState extends State<ScheduleDashboard> {
   String selectedStatus = 'All';
   final List<String> statusOptions = ['All', 'Pending', 'Progressing', 'Done'];
+  DateTime? selectedDate;
 
   String toTitleCase(String text) {
     if (text.isEmpty) return '';
@@ -31,6 +32,34 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
               : '${word[0].toUpperCase()}${word.substring(1).toLowerCase()}',
         )
         .join(' ');
+  }
+
+  Future<List<Map<String, dynamic>>> _getServicesDataForJobs(
+    List<Jobs> jobs,
+  ) async {
+    List<Map<String, dynamic>> servicesData = [];
+
+    for (var job in jobs) {
+      if (job.serviceId.isNotEmpty) {
+        try {
+          final serviceDoc = await FirebaseFirestore.instance
+              .collection('services')
+              .doc(job.serviceId)
+              .get();
+
+          if (serviceDoc.exists) {
+            servicesData.add({
+              'serviceId': job.serviceId,
+              'serviceDate': serviceDoc.data()?['serviceDate'],
+            });
+          }
+        } catch (e) {
+          print('Error fetching service data for job ${job.id}: $e');
+        }
+      }
+    }
+
+    return servicesData;
   }
 
   @override
@@ -103,16 +132,68 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                       ],
                     ),
                     SizedBox(height: 20),
-                    Text(
-                      'Pending Assign Jobs',
-                      style: GoogleFonts.notoSans(
-                        color: Colors.black,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w600,
-                      ),
+
+                    // Pending Assign Job section
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Pending Assign Jobs',
+                          style: GoogleFonts.notoSans(
+                            color: Colors.black,
+                            fontSize: 22,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            if (selectedDate != null)
+                              IconButton(
+                                icon: Icon(
+                                  Icons.clear,
+                                  color: colors['CharcoalNavy'],
+                                ),
+                                onPressed: () {
+                                  setState(() {
+                                    selectedDate = null;
+                                  });
+                                },
+                              ),
+                            Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: colors['GrayBlue']!.withAlpha(
+                                  204,
+                                ), // alpha: 0.8
+                              ),
+                              child: IconButton(
+                                icon: Icon(
+                                  Icons.filter_alt,
+                                  color: colors['CharcoalNavy'],
+                                ),
+                                onPressed: () async {
+                                  final picked = await showDatePicker(
+                                    context: context,
+                                    initialDate: DateTime.now(),
+                                    firstDate: DateTime(2000),
+                                    lastDate: DateTime(2100),
+                                  );
+                                  if (picked != null) {
+                                    setState(() {
+                                      selectedDate = picked;
+                                    });
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
+
                     SizedBox(height: 16),
 
+                    // Pending Job
                     // Pending Job
                     StreamBuilder<List<Jobs>>(
                       stream: JobsController().getPendingJobs(),
@@ -120,50 +201,87 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                         if (snapshot.hasError) {
                           return Text('Error loading pending jobs');
                         }
-                        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                          return Center(
-                            child: Text(
-                              'No pending jobs',
-                              style: TextStyle(fontSize: 16),
-                            ),
-                          );
+                        if (!snapshot.hasData) {
+                          return Center(child: CircularProgressIndicator());
                         }
 
-                        final pendingJobs = snapshot.data!;
+                        List<Jobs> pendingJobs = snapshot.data!;
 
-                        return Column(
-                          children: pendingJobs.map((job) {
-                            final serviceId = job.serviceId;
-                            if (serviceId.toString().isEmpty) {
-                              return SizedBox(); // skip this
+                        return FutureBuilder<List<Map<String, dynamic>>>(
+                          future: _getServicesDataForJobs(pendingJobs),
+                          builder: (context, servicesSnapshot) {
+                            if (!servicesSnapshot.hasData) {
+                              return Center(child: CircularProgressIndicator());
                             }
-                            return FutureBuilder<DocumentSnapshot>(
-                              future: FirebaseFirestore.instance
-                                  .collection('services')
-                                  .doc(job.serviceId)
-                                  .get(),
-                              builder: (context, serviceSnapshot) {
-                                if (!serviceSnapshot.hasData) {
-                                  return SizedBox(
-                                    height: 100,
-                                    child: Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
-                                  );
+
+                            List<Jobs> jobsWithServiceData = [];
+                            final servicesData = servicesSnapshot.data!;
+
+                            for (var job in pendingJobs) {
+                              final serviceData = servicesData.firstWhere(
+                                (data) => data['serviceId'] == job.serviceId,
+                                orElse: () => {},
+                              );
+
+                              if (serviceData.isNotEmpty) {
+                                final serviceDate =
+                                    (serviceData['serviceDate'] as Timestamp?)
+                                        ?.toDate();
+                                jobsWithServiceData.add(
+                                  job.copyWith(reportedDateTime: serviceDate),
+                                );
+                              } else {
+                                jobsWithServiceData.add(job);
+                              }
+                            }
+
+                            // Filter by selected date if one is selected
+                            if (selectedDate != null) {
+                              jobsWithServiceData = jobsWithServiceData.where((
+                                job,
+                              ) {
+                                if (job.reportedDateTime == null) return false;
+
+                                final jobDate = DateTime(
+                                  job.reportedDateTime!.year,
+                                  job.reportedDateTime!.month,
+                                  job.reportedDateTime!.day,
+                                );
+
+                                final selected = DateTime(
+                                  selectedDate!.year,
+                                  selectedDate!.month,
+                                  selectedDate!.day,
+                                );
+
+                                return jobDate.isAtSameMomentAs(selected);
+                              }).toList();
+                            }
+
+                            if (jobsWithServiceData.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  selectedDate != null
+                                      ? 'No pending jobs on ${DateFormat('dd/MM/yyyy').format(selectedDate!)}'
+                                      : 'No pending jobs',
+                                  style: TextStyle(fontSize: 16),
+                                ),
+                              );
+                            }
+
+                            return Column(
+                              children: jobsWithServiceData.map((job) {
+                                final serviceId = job.serviceId;
+                                if (serviceId.toString().isEmpty) {
+                                  return SizedBox(); // skip this
                                 }
-
-                                final serviceData = serviceSnapshot.data!.data() as Map<String, dynamic>?;
-                                final serviceType = toTitleCase(serviceData?['serviceType'] ?? '-');
-                                final vehicleId = serviceData?['vehicleId'] ?? '';
-                                final remarks = serviceData?['remarks'] ?? ''; // Get the job description
-
                                 return FutureBuilder<DocumentSnapshot>(
                                   future: FirebaseFirestore.instance
-                                      .collection('vehicles')
-                                      .doc(vehicleId)
+                                      .collection('services')
+                                      .doc(job.serviceId)
                                       .get(),
-                                  builder: (context, vehicleSnapshot) {
-                                    if (!vehicleSnapshot.hasData) {
+                                  builder: (context, serviceSnapshot) {
+                                    if (!serviceSnapshot.hasData) {
                                       return SizedBox(
                                         height: 100,
                                         child: Center(
@@ -172,62 +290,93 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                       );
                                     }
 
-                                    final vehicleData =
-                                        vehicleSnapshot.data!.data()
+                                    final serviceData =
+                                        serviceSnapshot.data!.data()
                                             as Map<String, dynamic>?;
-
-                                    final plateNumber =
-                                        vehicleData?['plateNumber'] ?? '-';
-                                    final brand = toTitleCase(
-                                      vehicleData?['brand'] ?? '-',
+                                    final serviceType = toTitleCase(
+                                      serviceData?['serviceType'] ?? '-',
                                     );
-                                    final model = toTitleCase(
-                                      vehicleData?['model'] ?? '-',
-                                    );
+                                    final vehicleId =
+                                        serviceData?['vehicleId'] ?? '';
+                                    final remarks =
+                                        serviceData?['remarks'] ?? '';
 
+                                    return FutureBuilder<DocumentSnapshot>(
+                                      future: FirebaseFirestore.instance
+                                          .collection('vehicles')
+                                          .doc(vehicleId)
+                                          .get(),
+                                      builder: (context, vehicleSnapshot) {
+                                        if (!vehicleSnapshot.hasData) {
+                                          return SizedBox(
+                                            height: 100,
+                                            child: Center(
+                                              child:
+                                                  CircularProgressIndicator(),
+                                            ),
+                                          );
+                                        }
 
-                                    final serviceDate =
-                                        (serviceData?['serviceDate']
-                                                as Timestamp?)
-                                            ?.toDate();
+                                        final vehicleData =
+                                            vehicleSnapshot.data!.data()
+                                                as Map<String, dynamic>?;
+                                        final plateNumber =
+                                            vehicleData?['plateNumber'] ?? '-';
+                                        final brand = toTitleCase(
+                                          vehicleData?['brand'] ?? '-',
+                                        );
+                                        final model = toTitleCase(
+                                          vehicleData?['model'] ?? '-',
+                                        );
 
-                                    final vehicleDisplay = '$brand $model';
-                                    final jobWithDetails = job.copyWith(
-                                      title: serviceType,
-                                      vehicleModel: vehicleDisplay,
-                                      carPlate: plateNumber,
-                                      jobType: serviceType,
-                                      jobDescription: remarks,
-                                      reportedDateTime: serviceDate ?? job.reportedDateTime,
-                                    );
+                                        final serviceDate =
+                                            (serviceData?['serviceDate']
+                                                    as Timestamp?)
+                                                ?.toDate();
 
-                                    final formattedDate =
-                                        jobWithDetails.reportedDateTime != null
-                                        ? DateFormat(
-                                            'dd/MM/yyyy || hh:mm a',
-                                          ).format(
-                                            jobWithDetails.reportedDateTime!,
-                                          )
-                                        : 'N/A';
+                                        final vehicleDisplay = '$brand $model';
+                                        final jobWithDetails = job.copyWith(
+                                          title: serviceType,
+                                          vehicleModel: vehicleDisplay,
+                                          carPlate: plateNumber,
+                                          jobType: serviceType,
+                                          jobDescription: remarks,
+                                          reportedDateTime:
+                                              serviceDate ??
+                                              job.reportedDateTime,
+                                        );
 
-                                    return Padding(
-                                      padding: const EdgeInsets.only(
-                                        bottom: 12.0,
-                                      ),
-                                      child: _buildJobCard(
-                                        title: jobWithDetails.title,
-                                        vehicle:
-                                            '${jobWithDetails.vehicleModel} - ${jobWithDetails.carPlate}',
-                                        mechanic: 'Not Assigned',
-                                        date: formattedDate,
-                                        job: jobWithDetails,
-                                      ),
+                                        final formattedDate =
+                                            jobWithDetails.reportedDateTime !=
+                                                null
+                                            ? DateFormat(
+                                                'dd/MM/yyyy || hh:mm a',
+                                              ).format(
+                                                jobWithDetails
+                                                    .reportedDateTime!,
+                                              )
+                                            : 'N/A';
+
+                                        return Padding(
+                                          padding: const EdgeInsets.only(
+                                            bottom: 12.0,
+                                          ),
+                                          child: _buildJobCard(
+                                            title: jobWithDetails.title,
+                                            vehicle:
+                                                '${jobWithDetails.vehicleModel} - ${jobWithDetails.carPlate}',
+                                            mechanic: 'Not Assigned',
+                                            date: formattedDate,
+                                            job: jobWithDetails,
+                                          ),
+                                        );
+                                      },
                                     );
                                   },
                                 );
-                              },
+                              }).toList(),
                             );
-                          }).toList(),
+                          },
                         );
                       },
                     ),
@@ -370,9 +519,6 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                           serviceData['serviceType'] ?? '-',
                                         )
                                       : '-',
-                                  imageUrl: serviceData != null
-                                      ? serviceData['attachmentUrl']
-                                      : null,
                                   jobType: serviceData != null
                                       ? toTitleCase(
                                           serviceData['serviceType'] ?? '-',
@@ -421,6 +567,21 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
   }) {
     bool isVehicleArrived = job.vehArrivalCheck;
 
+    // Check if the reported date is today or in the past
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final reportedDate = job.reportedDateTime != null
+        ? DateTime(
+            job.reportedDateTime!.year,
+            job.reportedDateTime!.month,
+            job.reportedDateTime!.day,
+          )
+        : null;
+
+    final canCheckVehicleArrival =
+        reportedDate != null &&
+        (reportedDate.isBefore(today) || reportedDate.isAtSameMomentAs(today));
+
     return Material(
       elevation: 2,
       borderRadius: BorderRadius.circular(12),
@@ -465,7 +626,7 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                   ),
                   SizedBox(height: 8),
                   Text(
-                    'Reported on: $date',
+                    'Reported (Service Date) on: $date',
                     style: GoogleFonts.notoSans(
                       color: colors["CharcoalNavy"],
                       fontSize: 12,
@@ -483,20 +644,25 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                               scale: 0.8,
                               child: Checkbox(
                                 value: isVehicleArrived,
-                                onChanged: (value) async {
-                                  if (value == true) {
-                                    // Update Firestore
-                                    await FirebaseFirestore.instance
-                                        .collection('jobs')
-                                        .doc(job.id)
-                                        .update({'vehArrivalCheck': true});
+                                onChanged: canCheckVehicleArrival
+                                    ? (value) async {
+                                        if (value == true) {
+                                          // Update Firestore
+                                          await FirebaseFirestore.instance
+                                              .collection('jobs')
+                                              .doc(job.id)
+                                              .update({
+                                                'vehArrivalCheck': true,
+                                              });
 
-                                    // Update both local state and UI
-                                    setStateCheckbox(() {
-                                      isVehicleArrived = true;
-                                    });
-                                  }
-                                },
+                                          // Update both local state and UI
+                                          setStateCheckbox(() {
+                                            isVehicleArrived = true;
+                                          });
+                                        }
+                                      }
+                                    : null,
+                                // Disable if not today or past date
                                 activeColor: colors["VibrantGreen"],
                                 visualDensity: VisualDensity(horizontal: -4),
                                 materialTapTargetSize:
@@ -504,15 +670,30 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                               ),
                             ),
                             SizedBox(width: 4),
-                            Text(
-                              'Vehicle arrival',
-                              style: GoogleFonts.notoSans(
-                                color: isVehicleArrived
-                                    ? colors["VibrantGreen"]
-                                    : colors["CharcoalNavy"],
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Vehicle arrival',
+                                  style: GoogleFonts.notoSans(
+                                    color: isVehicleArrived
+                                        ? colors["VibrantGreen"]
+                                        : colors["CharcoalNavy"],
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                if (!canCheckVehicleArrival &&
+                                    reportedDate != null)
+                                  Text(
+                                    'Only Available on ${DateFormat('dd/MM/yyyy').format(reportedDate)}',
+                                    style: GoogleFonts.notoSans(
+                                      color: colors["VibrantOrange"],
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         ),
@@ -718,23 +899,30 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                   .doc(job.serviceId)
                                   .get()
                                   .then((serviceDoc) {
-                                final serviceData = serviceDoc.data() as Map<String, dynamic>?;
-                                final remarks = serviceData?['remarks'] ?? '';
-                                final serviceDate = (serviceData?['serviceDate'] as Timestamp?)?.toDate();
+                                    final serviceData =
+                                        serviceDoc.data()
+                                            as Map<String, dynamic>?;
+                                    final remarks =
+                                        serviceData?['remarks'] ?? '';
+                                    final serviceDate =
+                                        (serviceData?['serviceDate']
+                                                as Timestamp?)
+                                            ?.toDate();
 
-                                // Create updated job with complete information
-                                final updatedJob = job.copyWith(
-                                  jobDescription: remarks,
-                                  reportedDateTime: serviceDate,
-                                );
+                                    // Create updated job with complete information
+                                    final updatedJob = job.copyWith(
+                                      jobDescription: remarks,
+                                      reportedDateTime: serviceDate,
+                                    );
 
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (context) => WSJobLogWidget(job: updatedJob),
-                                  ),
-                                );
-                              });
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            WSJobLogWidget(job: updatedJob),
+                                      ),
+                                    );
+                                  });
                             }
                           },
                           style: ElevatedButton.styleFrom(

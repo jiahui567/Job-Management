@@ -7,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../Controller/mechanics_controller.dart';
 import '../../Model/mechanics_model.dart';
 import 'colouring.dart';
+import 'emailService.dart';
 
 class WSAssignJobWidget extends StatefulWidget {
   final String jobId;
@@ -50,7 +51,9 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
     _carPlateController.text = widget.carPlate ?? '';
     _jobTypeController.text = widget.jobType ?? '';
     String desc = widget.jobDescription?.trim() ?? '';
-    if (desc.isNotEmpty) {
+    if (desc.isEmpty) {
+      desc = 'No remarks';
+    } else {
       desc = desc[0].toUpperCase() + (desc.length > 1 ? desc.substring(1) : '');
     }
     _jobDescriptionController.text = desc;
@@ -312,6 +315,13 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       SizedBox(height: 8),
                       Column(
                         children: List.generate(_mechanicCount, (index) {
+                          // Filter mechanics: exclude those already selected in other dropdowns
+                          final availableMechanics = _mechanicsList.where((mech) {
+                            // Keep the current selection visible
+                            final currentSelection = _selectedMechanics[index];
+                            return mech.id == currentSelection || !_selectedMechanics.contains(mech.id);
+                          }).toList();
+
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8.0),
                             child: Container(
@@ -323,7 +333,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                               ),
                               child: DropdownButtonFormField<String>(
                                 value: _selectedMechanics[index],
-                                items: _mechanicsList.map((mech) {
+                                items: availableMechanics.map((mech) {
                                   return DropdownMenuItem(
                                     value: mech.id,
                                     child: Text(mech.mechanicName),
@@ -337,9 +347,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                                 decoration: InputDecoration(
                                   hintText: 'Choose mechanic',
                                   border: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                  ),
+                                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
                                 ),
                                 icon: Icon(Icons.keyboard_arrow_down),
                               ),
@@ -349,6 +357,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       ),
                     ],
                   ),
+
                   SizedBox(height: 24),
 
                   // Date & Time Section
@@ -383,7 +392,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       ),
                     ),
                     child: Text(
-                      'Assign',
+                      'Assign and Notify',
                       style: GoogleFonts.notoSans(
                         color: Colors.white,
                         fontWeight: FontWeight.w600,
@@ -448,6 +457,13 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
     }
 
     try {
+      // Get mechanic details for email
+      final List<Mechanics> assignedMechanics = [];
+      for (final mechanicId in _selectedMechanics.whereType<String>()) {
+        final mechanic = _mechanicsList.firstWhere((m) => m.id == mechanicId);
+        assignedMechanics.add(mechanic);
+      }
+
       await FirebaseFirestore.instance
           .collection('jobs')
           .doc(widget.jobId)
@@ -458,9 +474,41 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
             'assignDateTime': DateTime.now(),
           });
 
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Job assigned successfully!')));
+      // Send emails to all assigned mechanics
+      final List<String> successfulEmails = [];
+      final List<String> failedEmails = [];
+
+      for (final mechanic in assignedMechanics) {
+        final emailSent = await EmailService.sendJobAssignmentEmail(
+          toEmail: mechanic.email,
+          mechanicName: mechanic.mechanicName,
+          jobType: widget.jobType ?? 'N/A',
+          jobDescription: widget.jobDescription ?? 'No description',
+          mechanicNames: assignedMechanics.map((m) => m.mechanicName).toList(),
+          assignDateTime: DateTime.now(),
+          isReassign: false,
+        );
+
+        if (emailSent) {
+          successfulEmails.add(mechanic.mechanicName);
+        } else {
+          failedEmails.add(mechanic.mechanicName);
+        }
+      }
+
+      // Show success message with email status
+      String message = 'Job assigned successfully!';
+      if (successfulEmails.isNotEmpty) {
+        message += '\nEmail sent to: ${successfulEmails.join(', ')}';
+      }
+      if (failedEmails.isNotEmpty) {
+        message += '\nFailed to send email to: ${failedEmails.join(', ')}';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message), duration: Duration(seconds: 5))
+      );
+
       Navigator.pop(context);
     } catch (e) {
       print('Error assigning job: $e');

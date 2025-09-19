@@ -45,7 +45,7 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
           if (doc.exists) {
             final data = doc.data()!;
             final serviceDate = (data['serviceDate'] as Timestamp?)?.toDate();
-            final remarks = data['remarks']?.toString().trim() ?? 'N/A';
+            final remarks = data['remarks']?.toString().trim() ?? '';
 
             setState(() {
               if (serviceDate != null) {
@@ -57,8 +57,9 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
               }
 
               String formattedRemarks = remarks.isEmpty
-                  ? 'N/A'
-                  : remarks[0].toUpperCase() + remarks.substring(1);
+                  ? 'No remarks'
+                  : remarks[0].toUpperCase() +
+                        (remarks.length > 1 ? remarks.substring(1) : '');
               _commentsController.text = formattedRemarks;
             });
           } else {
