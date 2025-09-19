@@ -803,17 +803,53 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
     'Debit Card'
   ];
 
-  Future<void> _pickImage() async {
+  Future<void> _showImageSourceDialog() async {
+    showModalBottomSheet(
+      context: context,
+      builder: (BuildContext context) {
+        return SafeArea(
+          child: Wrap(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_library),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _pickImage(ImageSource.gallery);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.camera_alt),
+                title: const Text('Take a Picture'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _pickImage(ImageSource.camera);
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickImage(ImageSource source) async {
     try {
-      final XFile? image = await _picker.pickImage(source: ImageSource.gallery);
-      setState(() {
-        _paymentProofImage = image;
-      });
-      setState(() {
-        _imageSizeFactor = 1.0;
-      });
+      final XFile? image = await _picker.pickImage(source: source);
+      if (image != null) {
+        setState(() {
+          _paymentProofImage = image;
+          _imageSizeFactor = 1.0;
+        });
+      }
     } catch (e) {
       print('Error picking image: $e');
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: ${e.toString()}'),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
@@ -1038,7 +1074,7 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
               Column(
                 children: [
                   GestureDetector(
-                    onTap: _pickImage,
+                    onTap: _showImageSourceDialog,
                     child: Container(
                       width: double.infinity,
                       height: 150,
@@ -1085,16 +1121,24 @@ class _UpdateBillingDialogState extends State<UpdateBillingDialog> {
                           : const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.cloud_upload,
+                          Icon(Icons.camera_alt,
                               size: 40,
                               color: Color(0xFF0A4B5E)
                           ),
                           SizedBox(height: 8),
                           Text('Tap to upload image',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 17,
                               fontWeight: FontWeight.bold,
                               color: Color(0xFF0A4B5E),
+                            ),
+                          ),
+                          SizedBox(height: 4),
+                          Text('(Gallery or Camera)',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
