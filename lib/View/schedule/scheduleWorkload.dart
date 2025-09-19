@@ -466,6 +466,23 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
               ),
             const SizedBox(height: 16),
 
+            if (_selectedMechanic?.email.isNotEmpty ?? false)
+              Row(
+                children: [
+                  Icon(Icons.email, size: 16, color: colors["CharcoalNavy"]),
+                  const SizedBox(width: 6),
+                  Text(
+                    _selectedMechanic!.email,
+                    style: GoogleFonts.urbanist(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: colors["CharcoalNavy"]!.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 16),
+
             _selectedMechanic == null
                 ? const Center(
                     child: Text("Select a mechanic to view schedule"),
@@ -960,9 +977,12 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                             );
 
                             // Get service data for complete job information
-                            final serviceType = serviceData['serviceType'] ?? 'Unknown Service';
+                            final serviceType =
+                                serviceData['serviceType'] ?? 'Unknown Service';
                             final jobDescription = serviceData['remarks'] ?? '';
-                            final serviceDate = (serviceData['serviceDate'] as Timestamp?)?.toDate();
+                            final serviceDate =
+                                (serviceData['serviceDate'] as Timestamp?)
+                                    ?.toDate();
 
                             // Create updated job with complete information
                             final updatedJob = job.copyWith(
@@ -971,7 +991,10 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                               reportedDateTime: serviceDate,
                             );
 
-                            return widget.buildTaskItem(updatedJob, serviceData);
+                            return widget.buildTaskItem(
+                              updatedJob,
+                              serviceData,
+                            );
                           },
                         );
                       },

@@ -16,9 +16,8 @@ class Jobs {
   final String? jobDescription;
   final DateTime? reportedDateTime;
   final String title; // vehicle/service type
-  final String? imageUrl;
+  // final String? imageUrl;
   final bool vehArrivalCheck;
-
 
   Jobs({
     required this.id,
@@ -28,7 +27,6 @@ class Jobs {
     required this.serviceId,
     required this.title,
     required this.reassignNotes,
-    this.imageUrl,
     this.carPlate,
     this.jobType,
     this.jobDescription,
@@ -62,7 +60,6 @@ class Jobs {
         });
         return MapEntry(stageName, map);
       });
-
     }
 
     return Jobs(
@@ -83,7 +80,6 @@ class Jobs {
       // jobDescription: null,
       reportedDateTime: null,
       title: title ?? '-',
-      imageUrl: imageUrl,
       reassignNotes: data['reassignNotes'],
       stageChecked: stageCheckedMap,
       vehArrivalCheck: data['vehArrivalCheck'] ?? false,
@@ -93,7 +89,6 @@ class Jobs {
   // Create new instance, passing value
   Jobs copyWith({
     String? title,
-    String? imageUrl,
     String? vehicleModel,
     String? carPlate,
     String? jobType,
@@ -120,7 +115,6 @@ class Jobs {
       mechanicsId: mechanicsId ?? this.mechanicsId,
       reportedDateTime: reportedDateTime ?? this.reportedDateTime,
       title: title ?? this.title,
-      imageUrl: imageUrl ?? this.imageUrl,
       reassignNotes: reassignNotes ?? this.reassignNotes,
       stageChecked: stageChecked ?? this.stageChecked,
       vehArrivalCheck: vehArrivalCheck ?? this.vehArrivalCheck,
