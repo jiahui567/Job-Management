@@ -82,84 +82,128 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
       builder: (context) {
-        return SafeArea(
-          child: SizedBox(
-            height: 420, // simple fixed height sheet
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                children: [
-                  // small grabber
-                  Container(
-                    width: 40, height: 4,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    decoration: BoxDecoration(
-                      color: Colors.black26,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text('Select Customer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(height: 8),
-                  Expanded(
-                    child: FutureBuilder<QuerySnapshot>(
-                      future: FirebaseFirestore.instance
-                          .collection('customers')
-                          .orderBy('createdAt', descending: true)
-                          .limit(50)
-                          .get(),
-                      builder: (context, snapshot) {
-                        if (!snapshot.hasData) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-                        final docs = snapshot.data!.docs;
-                        if (docs.isEmpty) {
-                          return const Center(child: Text('No customers found.'));
-                        }
-                        return ListView.separated(
-                          itemCount: docs.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final d = docs[index];
-                            final data = d.data() as Map<String, dynamic>;
-                            final name = (data['name'] ?? '').toString();
-                            final phone = (data['phone'] ?? '').toString();
+        // Local state for the modal
+        final TextEditingController searchCtrl = TextEditingController();
+        String query = '';
 
-                            return Material(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(12),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                shape: RoundedRectangleBorder(
-                                  side: const BorderSide(color: Color(0xFFE0E3E7)),
+        return StatefulBuilder(
+          builder: (context, setModalState) {
+            return SafeArea(
+              child: SizedBox(
+                height: 520, // a bit taller to fit the search box
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                  child: Column(
+                    children: [
+                      // small grabber
+                      Container(
+                        width: 40, height: 4,
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.black26,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('Select Customer', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // 🔎 Search box
+                      TextField(
+                        controller: searchCtrl,
+                        decoration: InputDecoration(
+                          hintText: 'Search by name or phone…',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: query.isEmpty
+                              ? null
+                              : IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              searchCtrl.clear();
+                              setModalState(() => query = '');
+                            },
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 0),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        onChanged: (v) => setModalState(() => query = v.trim()),
+                      ),
+                      const SizedBox(height: 8),
+
+                      Expanded(
+                        child: FutureBuilder<QuerySnapshot>(
+                          future: FirebaseFirestore.instance
+                              .collection('customers')
+                              .orderBy('createdAt', descending: true)
+                              .limit(50)
+                              .get(),
+                          builder: (context, snapshot) {
+                            if (!snapshot.hasData) {
+                              return const Center(child: CircularProgressIndicator());
+                            }
+                            final docs = snapshot.data!.docs;
+
+                            // Filter locally by name/phone
+                            final q = query.toLowerCase();
+                            final filtered = q.isEmpty
+                                ? docs
+                                : docs.where((d) {
+                              final data = d.data() as Map<String, dynamic>;
+                              final name = (data['name'] ?? '').toString().toLowerCase();
+                              final phone = (data['phone'] ?? '').toString().toLowerCase();
+                              return name.contains(q) || phone.contains(q);
+                            }).toList();
+
+                            if (filtered.isEmpty) {
+                              return const Center(child: Text('No customers found.'));
+                            }
+
+                            return ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final d = filtered[index];
+                                final data = d.data() as Map<String, dynamic>;
+                                final name = (data['name'] ?? '').toString();
+                                final phone = (data['phone'] ?? '').toString();
+
+                                return Material(
+                                  color: Colors.white,
                                   borderRadius: BorderRadius.circular(12),
-                                ),
-                                leading: CircleAvatar(
-                                  backgroundColor: const Color(0xFF021036),
-                                  child: Text(_initials(name),
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                                ),
-                                title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text(phone),
-                                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.black38),
-                                onTap: () => Navigator.pop(context, {
-                                  'id': d.id,
-                                  'name': name,
-                                  'phone': phone,
-                                }),
-                              ),
+                                  child: ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                    shape: RoundedRectangleBorder(
+                                      side: const BorderSide(color: Color(0xFFE0E3E7)),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    leading: CircleAvatar(
+                                      backgroundColor: const Color(0xFF021036),
+                                      child: Text(_initials(name),
+                                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                    ),
+                                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                    subtitle: Text(phone),
+                                    trailing: const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                                    onTap: () => Navigator.pop(context, {
+                                      'id': d.id,
+                                      'name': name,
+                                      'phone': phone,
+                                    }),
+                                  ),
+                                );
+                              },
                             );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
@@ -172,6 +216,7 @@ class _VMAddVehicleWidgetState extends State<VMAddVehicleWidget> {
       });
     }
   }
+
 
 
   Future<void> _pickImage() async {

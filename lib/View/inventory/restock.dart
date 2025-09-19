@@ -186,7 +186,7 @@ class _IVRestockWidgetState extends State<IVRestockWidget> {
 
     final confirm = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (context) => AlertDialog(
         title: const Text('Confirm restock'),
         content: Text(
           'Add $qtyToAdd unit${qtyToAdd == 1 ? '' : 's'} to "$partName"?'

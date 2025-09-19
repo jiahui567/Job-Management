@@ -12,7 +12,8 @@ import 'package:flutter_flow/Controller/vehicleService_controller.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_flow/Model/vehicleService_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:permission_handler/permission_handler.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import '../../Controller/mechanics_controller.dart';
 import '../../Model/mechanics_model.dart';
 
@@ -69,15 +70,133 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   DateTime? _serviceDate;
   final _serviceController = VehicleServiceController();
   Future<void> _pickImage() async {
-    final ImagePicker picker = ImagePicker();
-    final XFile? image = await picker.pickImage(source: ImageSource.gallery);
+    // 1) Let user choose source
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Camera'),
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
 
-    if (image != null) {
+    if (source == null) return; // user cancelled
+
+    // 2) Request permission(s)
+    try {
+      if (source == 'camera') {
+        final cam = await Permission.camera.request();
+        if (!cam.isGranted) {
+          if (cam.isPermanentlyDenied) {
+            await _showOpenSettingsSnack('Camera permission permanently denied. Open Settings to enable.');
+          } else {
+            _showSnack('Camera permission is required');
+          }
+          return;
+        }
+      } else {
+        // Gallery (Android 13+: READ_MEDIA_IMAGES / iOS: PHOTOS / Older Android: STORAGE)
+        final ok = await _requestMediaAccessPermission();
+        if (!ok) return;
+      }
+    } catch (e) {
+      _showSnack('Permission error: $e');
+      return;
+    }
+
+    // 3) Pick image
+    final picker = ImagePicker();
+    try {
+      final XFile? image = await picker.pickImage(
+        source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        preferredCameraDevice: CameraDevice.rear, // or .front if you prefer
+        imageQuality: 85, // light compression
+        maxWidth: 1920,
+        maxHeight: 1920,
+      );
+
+      if (image == null) return; // user cancelled
+
+      if (!mounted) return;
       setState(() {
         _pickedImage = image;
       });
+    } catch (e) {
+      _showSnack('Failed to pick image: $e');
     }
   }
+  Future<bool> _requestMediaAccessPermission() async {
+    if (Platform.isAndroid) {
+      final info = await DeviceInfoPlugin().androidInfo;
+      final sdk = info.version.sdkInt;
+
+      if (sdk >= 33) {
+        // Android 13+ uses “photos” scope via permission_handler
+        final p = await Permission.photos.request();
+        if (p.isGranted) return true;
+        if (p.isPermanentlyDenied) {
+          await _showOpenSettingsSnack('Photos permission permanently denied. Open Settings to enable.');
+          return false;
+        }
+        _showSnack('Photos permission is required');
+        return false;
+      } else {
+        // Android 12 and below
+        final p = await Permission.storage.request();
+        if (p.isGranted) return true;
+        if (p.isPermanentlyDenied) {
+          await _showOpenSettingsSnack('Storage permission permanently denied. Open Settings to enable.');
+          return false;
+        }
+        _showSnack('Storage permission is required');
+        return false;
+      }
+    } else if (Platform.isIOS) {
+      final p = await Permission.photos.request();
+      if (p.isGranted) return true;
+      if (p.isPermanentlyDenied) {
+        await _showOpenSettingsSnack('Photos permission permanently denied. Open Settings to enable.');
+        return false;
+      }
+      _showSnack('Photos permission is required');
+      return false;
+    } else {
+      _showSnack('Unsupported platform');
+      return false;
+    }
+  }
+
+
+
+  Future<void> _showOpenSettingsSnack(String msg) async {
+    if (!mounted) return;
+    final controller = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        action: SnackBarAction(
+          label: 'Settings',
+          onPressed: () => openAppSettings(),
+        ),
+      ),
+    );
+    await controller.closed;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -603,84 +722,165 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         ),
                                       ),
                                       ElevatedButton.icon(
-                                        onPressed: () async {
-                                          final selectedPart = await showModalBottomSheet<Map<String, dynamic>>(
-                                            context: context,
-                                            isScrollControlled: true,
-                                            builder: (context) {
-                                              return FutureBuilder<List<Map<String, dynamic>>>(
-                                                future: sparePartController.fetchSpareParts(),
-                                                builder: (context, snapshot) {
-                                                  if (!snapshot.hasData) {
-                                                    return const Center(child: CircularProgressIndicator());
-                                                  }
-                                                  final parts = snapshot.data!;
-                                                  if (parts.isEmpty) {
-                                                    return const SizedBox(
-                                                      height: 280,
-                                                      child: Center(child: Text('No spare parts found.')),
-                                                    );
-                                                  }
+                                          onPressed: () async {
+                                            final selectedPart = await showModalBottomSheet<Map<String, dynamic>>(
+                                              context: context,
+                                              isScrollControlled: true,
+                                              shape: const RoundedRectangleBorder(
+                                                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                                              ),
+                                              builder: (context) {
+                                                final searchCtrl = TextEditingController();
+                                                String query = '';
 
-                                                  return DraggableScrollableSheet(
-                                                    expand: false,
-                                                    initialChildSize: 0.6,
-                                                    minChildSize: 0.4,
-                                                    maxChildSize: 0.95,
-                                                    builder: (_, controller) {
-                                                      return Material(
-                                                        color: Colors.white,
-                                                        child: ListView.builder(
-                                                          controller: controller,
-                                                          itemCount: parts.length,
-                                                          itemBuilder: (context, index) {
-                                                            final part = parts[index];
-                                                            final qty = (part['quantity'] ?? 0) as int;
-                                                            final disabled = qty <= 0;
+                                                return StatefulBuilder(
+                                                  builder: (context, setModalState) {
+                                                    return FutureBuilder<List<Map<String, dynamic>>>(
+                                                      future: sparePartController.fetchSpareParts(),
+                                                      builder: (context, snapshot) {
+                                                        if (!snapshot.hasData) {
+                                                          return const SizedBox(
+                                                            height: 320,
+                                                            child: Center(child: CircularProgressIndicator()),
+                                                          );
+                                                        }
 
-                                                            return ListTile(
-                                                              enabled: !disabled,
-                                                              leading: CircleAvatar(
-                                                                backgroundColor: const Color(0xFFE0E3E7),
-                                                                child: Text(
-                                                                  (part['partName'] as String?)?.trim().isNotEmpty == true
-                                                                      ? (part['partName'] as String).substring(0, 1).toUpperCase()
-                                                                      : '?',
+                                                        final parts = snapshot.data!;
+                                                        if (parts.isEmpty) {
+                                                          return const SizedBox(
+                                                            height: 280,
+                                                            child: Center(child: Text('No spare parts found.')),
+                                                          );
+                                                        }
+
+                                                        // Filter locally by partName / partId
+                                                        final q = query.toLowerCase();
+                                                        final filtered = q.isEmpty
+                                                            ? parts
+                                                            : parts.where((p) {
+                                                          final name = (p['partName'] ?? '').toString().toLowerCase();
+                                                          final partId = (p['partId'] ?? '').toString().toLowerCase();
+                                                          return name.contains(q) || partId.contains(q);
+                                                        }).toList();
+
+                                                        return DraggableScrollableSheet(
+                                                          expand: false,
+                                                          initialChildSize: 0.8,
+                                                          minChildSize: 0.5,
+                                                          maxChildSize: 0.95,
+                                                          builder: (_, controller) {
+                                                            return Material(
+                                                              color: Colors.white,
+                                                              child: Padding(
+                                                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                                                                child: Column(
+                                                                  children: [
+                                                                    // Grabber
+                                                                    Container(
+                                                                      width: 40, height: 4,
+                                                                      margin: const EdgeInsets.only(bottom: 12),
+                                                                      decoration: BoxDecoration(
+                                                                        color: Colors.black26,
+                                                                        borderRadius: BorderRadius.circular(2),
+                                                                      ),
+                                                                    ),
+                                                                    const Align(
+                                                                      alignment: Alignment.centerLeft,
+                                                                      child: Text(
+                                                                        'Select Spare Part',
+                                                                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                                                                      ),
+                                                                    ),
+                                                                    const SizedBox(height: 8),
+                                                                    // 🔎 Search box
+                                                                    TextField(
+                                                                      controller: searchCtrl,
+                                                                      decoration: InputDecoration(
+                                                                        hintText: 'Search by name or part ID…',
+                                                                        prefixIcon: const Icon(Icons.search),
+                                                                        suffixIcon: query.isEmpty
+                                                                            ? null
+                                                                            : IconButton(
+                                                                          icon: const Icon(Icons.clear),
+                                                                          onPressed: () {
+                                                                            searchCtrl.clear();
+                                                                            setModalState(() => query = '');
+                                                                          },
+                                                                        ),
+                                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                                                      ),
+                                                                      onChanged: (v) => setModalState(() => query = v.trim()),
+                                                                    ),
+                                                                    const SizedBox(height: 8),
+
+                                                                    // List
+                                                                    Expanded(
+                                                                      child: filtered.isEmpty
+                                                                          ? const Center(child: Text('No matching parts.'))
+                                                                          : ListView.builder(
+                                                                        controller: controller,
+                                                                        itemCount: filtered.length,
+                                                                        itemBuilder: (context, index) {
+                                                                          final part = filtered[index];
+                                                                          final qty = (part['quantity'] ?? 0) as int;
+                                                                          final disabled = qty <= 0;
+
+                                                                          final displayName = (part['partName'] ?? 'No Name').toString();
+                                                                          final leadingText = displayName.trim().isNotEmpty
+                                                                              ? displayName.substring(0, 1).toUpperCase()
+                                                                              : '?';
+
+                                                                          return ListTile(
+                                                                            enabled: !disabled,
+                                                                            leading: CircleAvatar(
+                                                                              backgroundColor: const Color(0xFFE0E3E7),
+                                                                              child: Text(leadingText),
+                                                                            ),
+                                                                            title: Text(displayName),
+                                                                            subtitle: Text(
+                                                                              'Part ID: ${(part['partId'] ?? '').toString()} · Stock: $qty',
+                                                                              style: const TextStyle(fontSize: 12),
+                                                                            ),
+                                                                            trailing: disabled
+                                                                                ? const Chip(
+                                                                              label: Text('Out of stock'),
+                                                                              backgroundColor: Color(0xFFFFE5E5),
+                                                                            )
+                                                                                : null,
+                                                                            onTap: disabled ? null : () => Navigator.pop(context, part),
+                                                                          );
+                                                                        },
+                                                                      ),
+                                                                    ),
+                                                                  ],
                                                                 ),
                                                               ),
-                                                              title: Text(part['partName'] ?? 'No Name'),
-                                                              trailing: disabled
-                                                                  ? const Chip(
-                                                                label: Text('Out of stock'),
-                                                                backgroundColor: Color(0xFFFFE5E5),
-                                                              )
-                                                                  : null,
-                                                              onTap: disabled ? null : () => Navigator.pop(context, part),
                                                             );
                                                           },
-                                                        ),
-                                                      );
-                                                    },
-                                                  );
-                                                },
-                                              );
-                                            },
-                                          );
+                                                        );
+                                                      },
+                                                    );
+                                                  },
+                                                );
+                                              },
+                                            );
 
-                                          if (selectedPart != null) {
-                                            setState(() {
-                                              selectedItems.add({
-                                                'id': selectedPart['id'],
-                                                'partName': selectedPart['partName'],
-                                                'partId': selectedPart['partId'],
-                                                'quantity': 1,
-                                                'stock': selectedPart['quantity'] ?? 0,
-                                                'sellPrice': (selectedPart['sellPrice'] ?? 0.0).toDouble(),
-                                                // 'imageUrl': selectedPart['imageUrl'],
+                                            if (selectedPart != null) {
+                                              setState(() {
+                                                selectedItems.add({
+                                                  'id': selectedPart['id'],
+                                                  'partName': selectedPart['partName'],
+                                                  'partId': selectedPart['partId'],
+                                                  'quantity': 1,
+                                                  'stock': selectedPart['quantity'] ?? 0,
+                                                  'sellPrice': (selectedPart['sellPrice'] ?? 0.0).toDouble(),
+                                                  // 'imageUrl': selectedPart['imageUrl'],
+                                                });
                                               });
-                                            });
-                                          }
-                                        },
+                                            }
+                                          },
+
                                         icon: const Icon(
                                           Icons.add_rounded,
                                           size: 16,
