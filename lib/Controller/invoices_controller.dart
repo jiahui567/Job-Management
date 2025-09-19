@@ -519,16 +519,48 @@ class InvoiceService {
 
     final serviceSnap = await _db.collection('services').get();
 
-    final servicesWithoutInvoice = serviceSnap.docs.where((doc) {
-      return !invoicedServiceIds.contains(doc.id);
-    }).map((doc) {
-      final data = doc.data() as Map<String, dynamic>;
-      data['id'] = doc.id;
-      return data;
-    }).toList();
+    final servicesWithoutInvoice = <Map<String, dynamic>>[];
+
+    for (final doc in serviceSnap.docs) {
+      if (!invoicedServiceIds.contains(doc.id)) {
+        final data = doc.data() as Map<String, dynamic>;
+        data['id'] = doc.id;
+
+        // Debug: Print all keys in the service document
+        print('Service ${doc.id} keys: ${data.keys.toList()}');
+
+        // Get vehicle information to include plate number
+        final vehicleId = data['vehicleId'];
+        print('Vehicle ID found: $vehicleId');
+
+        String plateNumber = 'N/A';
+
+        if (vehicleId != null && vehicleId.isNotEmpty) {
+          try {
+            final vehicleDoc = await _db.collection('vehicles').doc(vehicleId).get();
+            if (vehicleDoc.exists) {
+              final vehicleData = vehicleDoc.data() as Map<String, dynamic>?;
+              print('Vehicle data: $vehicleData');
+              plateNumber = vehicleData?['plateNumber'] ?? 'N/A';
+              print('Plate number: $plateNumber');
+            } else {
+              print('Vehicle document $vehicleId does not exist');
+            }
+          } catch (e) {
+            print('Error fetching vehicle $vehicleId: $e');
+          }
+        } else {
+          print('No vehicleId found or vehicleId is empty');
+        }
+
+        data['plateNumber'] = plateNumber;
+        servicesWithoutInvoice.add(data);
+      }
+    }
 
     return servicesWithoutInvoice;
   }
+
 
 
 

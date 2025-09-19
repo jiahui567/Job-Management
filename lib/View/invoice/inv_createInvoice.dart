@@ -232,6 +232,7 @@ class _INVCreateNewInvWidgetState extends State<INVCreateNewInvWidget> {
                           final serviceName = service['serviceType'] ?? 'Unnamed Service';
                           final serviceId = service['id'] as String;
                           final grandTotal = (service['grandTotal'] ?? 0.0).toDouble();
+                          final plateNumber = service['plateNumber'] ?? 'Unknown Plate';
 
                           return Card(
                             child: ListTile(
@@ -239,6 +240,7 @@ class _INVCreateNewInvWidgetState extends State<INVCreateNewInvWidget> {
                               subtitle: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Text('Car Plate: $plateNumber'),
                                   Text('Date: ${_formatDate((service['serviceDate'] as Timestamp).toDate())}'),
                                   Text('Amount: RM ${grandTotal.toStringAsFixed(2)}'),
                                 ],
