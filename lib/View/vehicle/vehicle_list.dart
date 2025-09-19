@@ -30,8 +30,8 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
   String _search = '';
   String? _selectedBrand;
   String? _selectedFuelType;
-  static const RangeValues kDefaultYearRange = RangeValues(2000, 2026);
-  static const RangeValues kDefaultMileageRange = RangeValues(0, 999999);
+  static const RangeValues kDefaultYearRange = RangeValues(2000, 2025);
+  static const RangeValues kDefaultMileageRange = RangeValues(0, 99999);
   @override
   void initState() {
     super.initState();
@@ -296,7 +296,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
                                           RangeSlider(
                                             values: _mileageRange,
                                             min: 0,
-                                            max: 300000,
+                                            max: 999999,
                                             divisions: 30,
                                             labels: RangeLabels(
                                               _mileageRange.start.round().toString(),

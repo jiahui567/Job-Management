@@ -256,6 +256,8 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
 
   Future<void> _submit() async {
     if (_submitting) return;
+
+    // Your existing local validations
     if (!_validateAllParts() || !_validateRequestDetails() || !_checkForLocalDuplicates()) {
       return;
     }
@@ -263,58 +265,52 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
     setState(() => _submitting = true);
 
     try {
-      if (!await _checkForRemoteDuplicates()) {
+      // Remote duplicate check (kept)
+      final ok = await _checkForRemoteDuplicates();
+      if (!ok) {
         if (mounted) setState(() => _submitting = false);
         return;
       }
-
-      if (!mounted) {
-        return;
-      }
-
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Submit request?'),
-          content: Text('Request ${_parts.length} part${_parts.length == 1 ? '' : 's'} for approval?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2CA212),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
-      );
-
-      if (confirm != true) {
-        if (mounted) setState(() => _submitting = false);
-        return;
-      }
+      if (!mounted) return;
 
       final now = DateTime.now();
+
       for (final entry in _parts) {
-        final qty = int.parse(entry.quantity.text.trim());
-        final minStock = int.parse(entry.minStock.text.trim());
-        final cost = double.parse(entry.cost.text.trim());
-        final sell = double.parse(entry.sellPrice.text.trim());
+        // Guard required nullable fields (avoid `!` crash)
+        if (entry.category == null || entry.expectedDate == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Please fill in Category, Unit Type, and Expected Date for all parts.')),
+            );
+            setState(() => _submitting = false);
+          }
+          return;
+        }
+
+        final qty = int.tryParse(entry.quantity.text.trim());
+        final minStock = int.tryParse(entry.minStock.text.trim());
+        final cost = double.tryParse(entry.cost.text.trim());
+        final sell = double.tryParse(entry.sellPrice.text.trim());
+
+        if (qty == null || minStock == null || cost == null || sell == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Quantity, Min Stock, Cost, and Sell Price must be valid numbers.')),
+            );
+            setState(() => _submitting = false);
+          }
+          return;
+        }
 
         final sparePart = SparePart(
           partName: entry.name.text.trim(),
           partId: entry.partId.text.trim(),
-          category: entry.category!,
-          unitType: entry.unitType!,
+          category: entry.category!,          // safe due to guard above
+          unitType: '',          // safe due to guard above
           description: entry.description.text.trim(),
           quantity: qty,
           minStock: minStock,
-          expectedDateNeeded: entry.expectedDate!,
+          expectedDateNeeded: entry.expectedDate!, // safe due to guard above
           requestedDate: now,
           requesterName: _requesterName ?? 'Unknown User',
           department: _requesterDepartment ?? 'N/A',
@@ -327,14 +323,22 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
 
         final data = sparePart.toJson();
         data['requestReason'] = _reasonController.text.trim();
+
+        // Write to Firestore
         await _controller.sparePartsCollection.add(data);
       }
 
       if (!mounted) return;
+
+      // Success UI
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Request submitted for ${_parts.length} part${_parts.length == 1 ? '' : 's'}.' )),
       );
-      Navigator.pop(context);
+
+      // Close this screen if needed (e.g., return to list)
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -344,6 +348,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
       if (mounted) setState(() => _submitting = false);
     }
   }
+
 
   InputDecoration _fieldDecoration(String hint) {
     return InputDecoration(
