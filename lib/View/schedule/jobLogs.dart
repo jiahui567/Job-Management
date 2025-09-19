@@ -28,8 +28,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   List<Mechanics> _mechanicsList = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
-
-  // final TextEditingController _jobDescController = TextEditingController();
   String? _vehicleId;
   String? _customerId;
   bool _linking = true;
@@ -39,7 +37,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
-    // _fetchJobDescription();
     _initializeTimelineStages();
     _resolveIds();
     MechanicsController().getAllMechanics().then((list) {
@@ -51,7 +48,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
 
   Future<void> _resolveIds() async {
     try {
-      // 1) service → vehicleId
+      // service → vehicleId
       final service = await FirebaseFirestore.instance
           .collection('services')
           .doc(widget.job.serviceId)
@@ -60,7 +57,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       final vId = service.data()?['vehicleId'] as String?;
       String? cId;
 
-      // 2) vehicle → customerId
+      // vehicle → customerId
       if (vId != null && vId.isNotEmpty) {
         final vehicle = await FirebaseFirestore.instance
             .collection('vehicles')
@@ -106,7 +103,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         status = 'Pending';
       }
 
-      // Use assignDateTime / keep previous timestamp if needed
       final timestamp = widget.job.assignDateTime;
 
       return {
@@ -133,33 +129,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     }
   }
 
-  // Future<void> _fetchJobDescription() async {
-  //   if (widget.job.serviceId.isEmpty) {
-  //     _jobDescController.text = 'N/A';
-  //     return;
-  //   }
-  //
-  //   final doc = await FirebaseFirestore.instance
-  //       .collection('services')
-  //       .doc(widget.job.serviceId)
-  //       .get();
-  //
-  //   if (doc.exists) {
-  //     final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
-  //     final formatted = remarks.isEmpty
-  //         ? 'N/A'
-  //         : remarks[0].toUpperCase() +
-  //               (remarks.length > 1 ? remarks.substring(1) : '');
-  //     setState(() {
-  //       _jobDescController.text = formatted;
-  //     });
-  //   } else {
-  //     setState(() {
-  //       _jobDescController.text = 'N/A';
-  //     });
-  //   }
-  // }
-
   Future<void> _updateStageChecked(
     String stageTitle,
     String key,
@@ -169,7 +138,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         .collection('jobs')
         .doc(widget.job.id);
 
-    // Use dot notation to update nested map keys
     await docRef.update({'stageChecked.$stageTitle.$key': value});
 
     // Also update local state
@@ -977,7 +945,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
 
                             return DropdownButtonFormField<String>(
                               value: _selectedMechanics[index],
-                              // should match a mech.id
                               items: mechanicsList.map((mech) {
                                 return DropdownMenuItem(
                                   value: mech.id, // ID, not name
@@ -1175,7 +1142,9 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
           // Get mechanic details for email
           final List<Mechanics> assignedMechanics = [];
           for (final mechanicId in _selectedMechanics.whereType<String>()) {
-            final mechanic = _mechanicsList.firstWhere((m) => m.id == mechanicId);
+            final mechanic = _mechanicsList.firstWhere(
+              (m) => m.id == mechanicId,
+            );
             assignedMechanics.add(mechanic);
           }
 
@@ -1202,7 +1171,9 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               mechanicName: mechanic.mechanicName,
               jobType: widget.job.jobType ?? 'N/A',
               jobDescription: widget.job.jobDescription ?? 'No description',
-              mechanicNames: assignedMechanics.map((m) => m.mechanicName).toList(),
+              mechanicNames: assignedMechanics
+                  .map((m) => m.mechanicName)
+                  .toList(),
               assignDateTime: DateTime.now(),
               isReassign: true,
             );
@@ -1228,7 +1199,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
           }
 
           ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(message), duration: Duration(seconds: 5))
+            SnackBar(content: Text(message), duration: Duration(seconds: 5)),
           );
 
           _notesController.clear();

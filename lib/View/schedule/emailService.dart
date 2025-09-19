@@ -11,7 +11,6 @@ class EmailService {
 
   static final SmtpServer _smtpServer = gmail(_smtpUsername, _smtpPassword);
 
-
   static Future<bool> sendJobAssignmentEmail({
     required String toEmail,
     required String mechanicName,
@@ -45,7 +44,6 @@ class EmailService {
         print('Email sending failed: $e');
         return false;
       }
-
     } catch (e) {
       print('Email sending failed: $e');
       return false;
@@ -86,9 +84,7 @@ class EmailService {
         </div>
         <div class="content">
           <p>Hi ${mechanicName},</p>
-          <p>${isReassign
-        ? 'A job has been reassigned to you'
-        : 'Here is your new job assignment'}:</p>
+          <p>${isReassign ? 'A job has been reassigned to you' : 'Here is your new job assignment'}:</p>
           
           <div class="job-detail">
             <span class="job-label">Job Type:</span> $jobType
@@ -97,8 +93,7 @@ class EmailService {
             <span class="job-label">Job Description:</span> $jobDescription
           </div>
           <div class="job-detail">
-            <span class="job-label">Mechanics Involved:</span> ${mechanicNames
-        .join(', ')}
+            <span class="job-label">Mechanics Involved:</span> ${mechanicNames.join(', ')}
           </div>
           <div class="job-detail">
             <span class="job-label">Job Assign Date and Time:</span> $formattedDateTime

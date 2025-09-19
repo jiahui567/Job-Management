@@ -316,10 +316,13 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                       Column(
                         children: List.generate(_mechanicCount, (index) {
                           // Filter mechanics: exclude those already selected in other dropdowns
-                          final availableMechanics = _mechanicsList.where((mech) {
+                          final availableMechanics = _mechanicsList.where((
+                            mech,
+                          ) {
                             // Keep the current selection visible
                             final currentSelection = _selectedMechanics[index];
-                            return mech.id == currentSelection || !_selectedMechanics.contains(mech.id);
+                            return mech.id == currentSelection ||
+                                !_selectedMechanics.contains(mech.id);
                           }).toList();
 
                           return Padding(
@@ -347,7 +350,9 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
                                 decoration: InputDecoration(
                                   hintText: 'Choose mechanic',
                                   border: InputBorder.none,
-                                  contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                                  contentPadding: EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                  ),
                                 ),
                                 icon: Icon(Icons.keyboard_arrow_down),
                               ),
@@ -506,7 +511,7 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
       }
 
       ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), duration: Duration(seconds: 5))
+        SnackBar(content: Text(message), duration: Duration(seconds: 5)),
       );
 
       Navigator.pop(context);
