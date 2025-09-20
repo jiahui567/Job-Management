@@ -38,7 +38,6 @@ class SparePartController {
           partName: data['partName'] ?? '',
           partId: data['partId'],
           category: data['category'] ?? '',
-          unitType: data['unitType'] ?? '',
           description: data['description'] ?? '',
           quantity: data['quantity'] ?? 0,
           minStock: data['minStock'] is int
@@ -177,19 +176,10 @@ class SparePartController {
     }).toList();
   }
 
-  Future<bool> partExists({String? partId, required String partName}) async {
+  Future<bool> partExists({required String partName}) async {
     try {
       final collection = FirebaseFirestore.instance.collection('spare_parts');
 
-      if (partId != null && partId.trim().isNotEmpty) {
-        final snap = await collection
-            .where('partId', isEqualTo: partId.trim())
-            .limit(1)
-            .get();
-        if (snap.docs.isNotEmpty) {
-          return true;
-        }
-      }
 
       final nameSnap = await collection
           .where('partName', isEqualTo: partName.trim())

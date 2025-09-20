@@ -57,7 +57,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   void _applyAll() {
     List<Map<String, dynamic>> res = List<Map<String, dynamic>>.from(_allParts);
 
-    // Filter by category (exact match)
+    // Filter by category
     if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
       res = res.where((p) {
         final cat = (p['category'] ?? '').toString();
@@ -75,17 +75,27 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
       }).toList();
     }
 
-    // Sort by partName (fallback to empty string)
-    int cmp(Map a, Map b) {
+    // 🔴 Custom sort: negatives first
+    res.sort((a, b) {
+      final qa = (a['quantity'] is int) ? a['quantity'] as int : int.tryParse('${a['quantity']}') ?? 0;
+      final qb = (b['quantity'] is int) ? b['quantity'] as int : int.tryParse('${b['quantity']}') ?? 0;
+
+      // If one is negative and the other is not → negative first
+      if (qa < 0 && qb >= 0) return -1;
+      if (qa >= 0 && qb < 0) return 1;
+
+      // Otherwise fallback to partName comparison
       final A = ((a['partName'] ?? '') as String).toLowerCase();
       final B = ((b['partName'] ?? '') as String).toLowerCase();
       return A.compareTo(B);
-    }
-    if (_sort == SortMode.asc) {
-      res.sort(cmp);
-    } else if (_sort == SortMode.desc) {
-      res.sort(cmp);
+    });
+
+    // Apply user sort toggle (asc / desc)
+    if (_sort == SortMode.desc) {
       res = res.reversed.toList();
+    } else if (_sort == SortMode.none) {
+      // Optionally: keep negative-first logic but do not apply name sorting
+      // In that case, remove A.compareTo(B) above and just group negatives first.
     }
 
     setState(() => _visibleParts = res);

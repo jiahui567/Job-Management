@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mime/mime.dart';
 import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -210,7 +211,6 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
   }
 
   Future<void> _onSave() async {
-
     final prefs = await SharedPreferences.getInstance();
     final uid = prefs.getString('uid');
 
@@ -218,7 +218,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('You must be logged in to add a record.')),
       );
-      return; // stop here
+      return;
     }
     if (_serviceTypeController.text.trim().isEmpty ||
         _mileageController.text.trim().isEmpty ||
@@ -232,6 +232,18 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
     setState(() => _saving = true);
 
     try {
+      // 🔹 Convert image to base64 if picked
+      String? b64;
+      String? mime;
+      if (_pickedImage != null) {
+        final file = File(_pickedImage!.path);
+        if (await file.exists()) {
+          final bytes = await file.readAsBytes();
+          mime = lookupMimeType(file.path, headerBytes: bytes) ?? 'application/octet-stream';
+          b64 = base64Encode(bytes);
+        }
+      }
+
       final parts = selectedItems.map<VehicleService>((m) {
         final qty = (m['quantity'] as num).toInt();
         final price = (m['sellPrice'] as num).toDouble();
@@ -257,19 +269,15 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
         taxRate: taxRate,
         taxAmount: tax,
         grandTotal: grandTotal,
-        mechanical:_mechanicController.text.trim(),
-        nextService:  int.tryParse(_nextServiceController.text.trim()) ?? 0,
+        mechanical: _mechanicController.text.trim(),
+        nextService: int.tryParse(_nextServiceController.text.trim()) ?? 0,
       );
 
-      final file = _pickedImage == null ? null : File(_pickedImage!.path);
-      final mechanicIds = _selectedMechanicId
-          .whereType<String>()              // drop nulls
-          .map((e) => e.trim())
-          .where((e) => e.isNotEmpty)
-          .toList();
+      // 🔹 Now call addService and pass b64 + mime instead of File
       await _serviceController.addService(
         service,
-        attachment: file,
+        attachmentB64: b64,
+        attachmentMime: mime,
         decrementStock: true,
       );
 
@@ -287,6 +295,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
       if (mounted) setState(() => _saving = false);
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -722,20 +731,23 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                         ),
                                       ),
                                       ElevatedButton.icon(
-                                          onPressed: () async {
-                                            final selectedPart = await showModalBottomSheet<Map<String, dynamic>>(
-                                              context: context,
-                                              isScrollControlled: true,
-                                              shape: const RoundedRectangleBorder(
-                                                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-                                              ),
-                                              builder: (context) {
-                                                final searchCtrl = TextEditingController();
-                                                String query = '';
+                                        onPressed: () async {
+                                          final searchCtrl = TextEditingController();
+                                          String query = '';
 
-                                                return StatefulBuilder(
-                                                  builder: (context, setModalState) {
-                                                    return FutureBuilder<List<Map<String, dynamic>>>(
+                                          final selectedPart = await showModalBottomSheet<Map<String, dynamic>>(
+                                            context: context,
+                                            isScrollControlled: true,
+                                            shape: const RoundedRectangleBorder(
+                                              borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+                                            ),
+                                            builder: (context) {
+                                              return StatefulBuilder(
+                                                builder: (context, setModalState) {
+                                                  return GestureDetector(
+                                                    behavior: HitTestBehavior.opaque,
+                                                    onTap: () => FocusScope.of(context).unfocus(), // dismiss keyboard
+                                                    child: FutureBuilder<List<Map<String, dynamic>>>(
                                                       future: sparePartController.fetchSpareParts(),
                                                       builder: (context, snapshot) {
                                                         if (!snapshot.hasData) {
@@ -753,7 +765,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                           );
                                                         }
 
-                                                        // Filter locally by partName / partId
+                                                        // Local filter
                                                         final q = query.toLowerCase();
                                                         final filtered = q.isEmpty
                                                             ? parts
@@ -772,12 +784,18 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                             return Material(
                                                               color: Colors.white,
                                                               child: Padding(
-                                                                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                                                                padding: EdgeInsets.only(
+                                                                  left: 16,
+                                                                  right: 16,
+                                                                  top: 12,
+                                                                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                                                                ),
                                                                 child: Column(
                                                                   children: [
-                                                                    // Grabber
+                                                                    // grabber
                                                                     Container(
-                                                                      width: 40, height: 4,
+                                                                      width: 40,
+                                                                      height: 4,
                                                                       margin: const EdgeInsets.only(bottom: 12),
                                                                       decoration: BoxDecoration(
                                                                         color: Colors.black26,
@@ -788,13 +806,18 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                       alignment: Alignment.centerLeft,
                                                                       child: Text(
                                                                         'Select Spare Part',
-                                                                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                                                                        style: TextStyle(
+                                                                          fontSize: 18,
+                                                                          fontWeight: FontWeight.w700,
+                                                                        ),
                                                                       ),
                                                                     ),
                                                                     const SizedBox(height: 8),
-                                                                    // 🔎 Search box
+
+                                                                    // search box
                                                                     TextField(
                                                                       controller: searchCtrl,
+                                                                      textInputAction: TextInputAction.search,
                                                                       decoration: InputDecoration(
                                                                         hintText: 'Search by name or part ID…',
                                                                         prefixIcon: const Icon(Icons.search),
@@ -807,14 +830,16 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                             setModalState(() => query = '');
                                                                           },
                                                                         ),
-                                                                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                                                                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                                                        border: OutlineInputBorder(
+                                                                          borderRadius: BorderRadius.circular(12),
+                                                                        ),
                                                                       ),
                                                                       onChanged: (v) => setModalState(() => query = v.trim()),
+                                                                      onSubmitted: (_) => FocusScope.of(context).unfocus(),
                                                                     ),
                                                                     const SizedBox(height: 8),
 
-                                                                    // List
+                                                                    // list
                                                                     Expanded(
                                                                       child: filtered.isEmpty
                                                                           ? const Center(child: Text('No matching parts.'))
@@ -824,7 +849,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                         itemBuilder: (context, index) {
                                                                           final part = filtered[index];
                                                                           final qty = (part['quantity'] ?? 0) as int;
-                                                                          final disabled = qty <= 0;
+
 
                                                                           final displayName = (part['partName'] ?? 'No Name').toString();
                                                                           final leadingText = displayName.trim().isNotEmpty
@@ -832,7 +857,10 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                               : '?';
 
                                                                           return ListTile(
-                                                                            enabled: !disabled,
+                                                                            onTap: () {
+                                                                              FocusScope.of(context).unfocus();
+                                                                              Navigator.pop(context, part);
+                                                                            },
                                                                             leading: CircleAvatar(
                                                                               backgroundColor: const Color(0xFFE0E3E7),
                                                                               child: Text(leadingText),
@@ -842,13 +870,12 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                               'Part ID: ${(part['partId'] ?? '').toString()} · Stock: $qty',
                                                                               style: const TextStyle(fontSize: 12),
                                                                             ),
-                                                                            trailing: disabled
+                                                                            trailing: qty <= 0
                                                                                 ? const Chip(
                                                                               label: Text('Out of stock'),
                                                                               backgroundColor: Color(0xFFFFE5E5),
                                                                             )
                                                                                 : null,
-                                                                            onTap: disabled ? null : () => Navigator.pop(context, part),
                                                                           );
                                                                         },
                                                                       ),
@@ -860,26 +887,27 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                           },
                                                         );
                                                       },
-                                                    );
-                                                  },
-                                                );
-                                              },
-                                            );
+                                                    ),
+                                                  );
+                                                },
+                                              );
+                                            },
+                                          );
 
-                                            if (selectedPart != null) {
-                                              setState(() {
-                                                selectedItems.add({
-                                                  'id': selectedPart['id'],
-                                                  'partName': selectedPart['partName'],
-                                                  'partId': selectedPart['partId'],
-                                                  'quantity': 1,
-                                                  'stock': selectedPart['quantity'] ?? 0,
-                                                  'sellPrice': (selectedPart['sellPrice'] ?? 0.0).toDouble(),
-                                                  // 'imageUrl': selectedPart['imageUrl'],
-                                                });
+                                          if (selectedPart != null) {
+                                            setState(() {
+                                              selectedItems.add({
+                                                'id': selectedPart['id'],
+                                                'partName': selectedPart['partName'],
+                                                'partId': selectedPart['partId'],
+                                                'quantity': 1,
+                                                'stock': selectedPart['quantity'] ?? 0,
+                                                'sellPrice': (selectedPart['sellPrice'] ?? 0.0).toDouble(),
                                               });
-                                            }
-                                          },
+                                            });
+                                          }
+                                        },
+
 
                                         icon: const Icon(
                                           Icons.add_rounded,
@@ -1055,9 +1083,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                             IconButton(
                                                               visualDensity: VisualDensity.compact,
                                                               onPressed: () => setState(() {
-                                                                // (optional) cap by stock
-                                                                final cap = (item['stock'] ?? 999999) as int;
-                                                                if (qty < cap) item['quantity'] = qty + 1;
+                                                                item['quantity'] = qty + 1; // no cap
                                                               }),
                                                               icon: const Icon(Icons.add, size: 18),
                                                             ),
