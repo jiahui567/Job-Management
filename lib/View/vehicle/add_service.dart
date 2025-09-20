@@ -867,7 +867,7 @@ class _VMAddServiceWidgetState extends State<VMAddServiceWidget> {
                                                                             ),
                                                                             title: Text(displayName),
                                                                             subtitle: Text(
-                                                                              'Part ID: ${(part['partId'] ?? '').toString()} · Stock: $qty',
+                                                                              'Stock: $qty',
                                                                               style: const TextStyle(fontSize: 12),
                                                                             ),
                                                                             trailing: qty <= 0

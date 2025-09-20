@@ -401,6 +401,8 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
 
         final data = sparePart.toJson();
         data['requestReason'] = _reasonController.text.trim();
+        data['totalUsed'] = 0;
+        data['lastUsedAt'] = null;
 
         // Write to Firestore
         await _controller.sparePartsCollection.add(data);

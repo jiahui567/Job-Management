@@ -154,27 +154,36 @@ class SparePartController {
   Future<List<Map<String, dynamic>>> fetchOutOfStockParts() async {
     final snap = await FirebaseFirestore.instance
         .collection('spare_parts')
-        .where('quantity', isEqualTo: 0)
+        .where('quantity', isLessThanOrEqualTo: 0) // ✅ includes 0 and negatives
         .get();
 
     return snap.docs.map((d) {
       final data = d.data();
+      final qty = data['quantity'] is int
+          ? data['quantity'] as int
+          : int.tryParse('${data['quantity']}') ?? 0;
+
       return {
         'id': d.id,
         'partName': data['partName'] ?? '',
         'partId': data['partId'] ?? '',
-        'quantity': 0,
+        'quantity': qty, // ✅ keep real value (could be negative)
         'minStock': data['minStock'] is int
             ? data['minStock'] as int
             : int.tryParse('${data['minStock']}') ?? 0,
-        'sellPrice': (data['sellPrice'] ?? 0).toDouble(),
+        'sellPrice': (data['sellPrice'] is num)
+            ? (data['sellPrice'] as num).toDouble()
+            : double.tryParse('${data['sellPrice']}') ?? 0.0,
         'category': data['category'] ?? '',
         'department': data['department'] ?? '',
         'imageUrl': data['imageUrl'] ?? '',
-        'cost': (data['cost'] ?? 0).toDouble(),
+        'cost': (data['cost'] is num)
+            ? (data['cost'] as num).toDouble()
+            : double.tryParse('${data['cost']}') ?? 0.0,
       };
     }).toList();
   }
+
 
   Future<bool> partExists({required String partName}) async {
     try {
@@ -231,61 +240,76 @@ class SparePartController {
     final _col = FirebaseFirestore.instance.collection('spare_parts');
     final snap = await _col.get();
 
-    int totalSkus = snap.docs.length;
-    int totalUnits = 0;
-    double totalCost = 0.0;
-    double totalSales = 0.0;
+    final totalSkus = snap.docs.length;
 
-    final Map<String, int> skuByCat = {};
-    final Map<String, int> unitsByCat = {};
-    final Map<String, double> costByCat = {};
-    final Map<String, double> salesByCat = {};
+    // If you want to keep seeing the *real* total units (can be negative), keep this:
+    int totalUnits = 0; // (raw, can be negative)
+    // If you want “on-hand” units (never negative), use this instead in your UI:
+    int totalUnitsOnHand = 0; // CHANGED: positive-only units
+
+    double totalCost = 0.0;   // CHANGED: will use clamped qty
+    double totalSales = 0.0;  // CHANGED: will use clamped qty
+
+    final Map<String, int>    skuByCat = {};
+    final Map<String, int>    unitsByCat = {};     // CHANGED: positive-only units per cat
+    final Map<String, double> costByCat = {};      // CHANGED: with clamped qty
+    final Map<String, double> salesByCat = {};     // CHANGED: with clamped qty
     final Map<String, double> sellUnitPriceSumByCat = {};
+
     for (final d in snap.docs) {
       final data = d.data();
 
       final qty  = _asInt(data['quantity']);
-      final cost = _asDouble(data['cost']);           // unit cost
-      final sell = _asDouble(data['sellPrice']);   // unit selling price
+      final cost = _asDouble(data['cost']);       // unit cost
+      final sell = _asDouble(data['sellPrice']);  // unit selling price
       final cat  = (data['category'] ?? 'Uncategorized').toString();
 
-      final itemCost  = qty * cost;
-      final itemSales = qty * sell;
+      final safeQty = qty > 0 ? qty : 0;          // CHANGED: clamp negatives to 0 for value
 
+      // Raw units (can be negative) if you still want to track it
       totalUnits += qty;
-      totalCost  += itemCost;
-      totalSales += itemSales;
+
+      // Positive-only “on-hand” units
+      totalUnitsOnHand += safeQty;                // CHANGED
+
+      // Use clamped qty for value math
+      final itemCost  = safeQty * cost;           // CHANGED
+      final itemSales = safeQty * sell;           // CHANGED
+
+      totalCost  += itemCost;                     // CHANGED
+      totalSales += itemSales;                    // CHANGED
 
       skuByCat.update(cat,   (v) => v + 1,    ifAbsent: () => 1);
-      unitsByCat.update(cat, (v) => v + qty,  ifAbsent: () => qty);
-      costByCat.update(cat,  (v) => v + itemCost,  ifAbsent: () => itemCost);
-      salesByCat.update(cat, (v) => v + itemSales, ifAbsent: () => itemSales);
+      unitsByCat.update(cat, (v) => v + safeQty,  ifAbsent: () => safeQty);   // CHANGED
+      costByCat.update(cat,  (v) => v + itemCost,  ifAbsent: () => itemCost); // CHANGED
+      salesByCat.update(cat, (v) => v + itemSales, ifAbsent: () => itemSales);// CHANGED
       sellUnitPriceSumByCat.update(cat, (v) => v + sell, ifAbsent: () => sell);
     }
 
     final categories = <CategoryStat>[];
     for (final cat in {...skuByCat.keys, ...unitsByCat.keys, ...costByCat.keys, ...salesByCat.keys}) {
       final skus   = skuByCat[cat] ?? 0;
-      final units  = unitsByCat[cat] ?? 0;
-      final cost   = costByCat[cat] ?? 0.0;
-      final sales  = salesByCat[cat] ?? 0.0;
+      final units  = unitsByCat[cat] ?? 0;    // CHANGED: positive-only
+      final cost   = costByCat[cat] ?? 0.0;   // CHANGED: value uses clamped qty
+      final sales  = salesByCat[cat] ?? 0.0;  // CHANGED
       final gp     = sales - cost;
       final margin = sales > 0 ? (gp / sales) * 100.0 : 0.0;
 
-      final avgCost = units > 0 ? (cost / units) : 0.0;
-      final avgSell = units > 0 ? (sales / units) : 0.0;
+      final avgCost = units > 0 ? (cost / units) : 0.0; // CHANGED: weight by positive units
+      final avgSell = units > 0 ? (sales / units) : 0.0; // CHANGED
       final sumSellUnit = sellUnitPriceSumByCat[cat] ?? 0.0;
       final avgSellUnit = skus > 0 ? (sumSellUnit / skus) : 0.0;
+
       categories.add(CategoryStat(
         name: cat,
         skuCount: skus,
-        totalUnits: units,
-        totalCost: cost,
-        totalSales: sales,
+        totalUnits: units,          // CHANGED: positive-only units in category
+        totalCost: cost,            // CHANGED
+        totalSales: sales,          // CHANGED
         grossProfit: gp,
         marginPct: margin,
-        avgCostWeighted: avgCost,
-        avgSellWeighted: avgSell,
+        avgCostWeighted: avgCost,   // CHANGED
+        avgSellWeighted: avgSell,   // CHANGED
         avgSellUnit: avgSellUnit,
       ));
     }
@@ -312,7 +336,7 @@ class SparePartController {
 
     return StockValueMetrics(
       totalSkus: totalSkus,
-      totalUnits: totalUnits,
+      totalUnits: totalUnitsOnHand, // CHANGED: show on-hand units so UI is consistent
       totalCost: totalCost,
       totalSales: totalSales,
       grossProfit: grossProfit,
