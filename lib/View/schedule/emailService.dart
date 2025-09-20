@@ -19,6 +19,7 @@ class EmailService {
     required List<String> mechanicNames,
     required DateTime assignDateTime,
     bool isReassign = false,
+    String reassignNotes = '',
   }) async {
     try {
       final message = Message()
@@ -34,6 +35,7 @@ class EmailService {
           mechanicNames: mechanicNames,
           assignDateTime: assignDateTime,
           isReassign: isReassign,
+          reassignNotes: reassignNotes,
         );
 
       try {
@@ -58,11 +60,22 @@ class EmailService {
     required List<String> mechanicNames,
     required DateTime assignDateTime,
     required bool isReassign,
+    String reassignNotes = '',
   }) {
     // Format the date and time with AM/PM
     final formattedDate = DateFormat('dd MMM yyyy').format(assignDateTime);
     final formattedTime = DateFormat('hh:mm a').format(assignDateTime);
     final formattedDateTime = '$formattedDate at $formattedTime';
+
+    String reassignNotesSection = '';
+    if (isReassign && reassignNotes.isNotEmpty) {
+      reassignNotesSection =
+          '''
+        <div class="job-detail">
+          <span class="job-label">Reassignment Notes:</span> $reassignNotes
+        </div>
+      ''';
+    }
 
     return '''
     <!DOCTYPE html>
@@ -99,7 +112,7 @@ class EmailService {
           <div class="job-detail">
             <span class="job-label">Job Assign Date and Time:</span> $formattedDateTime
           </div>
-          
+           $reassignNotesSection
           <p>Please take notice and proceed accordingly.</p>
         </div>
         <div class="footer">
