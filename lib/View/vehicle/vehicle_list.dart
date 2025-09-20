@@ -31,7 +31,7 @@ class _VehicleListWidgetState extends State<VehicleListWidget> {
   String? _selectedBrand;
   String? _selectedFuelType;
   static const RangeValues kDefaultYearRange = RangeValues(2000, 2025);
-  static const RangeValues kDefaultMileageRange = RangeValues(0, 99999);
+  static const RangeValues kDefaultMileageRange = RangeValues(0, 999999);
   @override
   void initState() {
     super.initState();
