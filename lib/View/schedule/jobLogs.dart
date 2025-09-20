@@ -355,7 +355,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             Row(
               children: [
                 Expanded(flex: 3, child: Container()),
-                // empty space for icon/title
                 Expanded(
                   flex: 1,
                   child: Divider(color: colors["CharcoalNavy"], thickness: 1),
@@ -439,6 +438,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               ],
             ),
           ),
+
           // Vertical line separator
           Container(
             width: 1,
@@ -446,6 +446,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             color: colors["CharcoalNavy"]?.withValues(alpha: 0.5),
             margin: const EdgeInsets.symmetric(horizontal: 8),
           ),
+
           // Progressing checkbox
           Expanded(
             flex: 1,
@@ -487,6 +488,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                   : null,
             ),
           ),
+
           // Done checkbox
           Expanded(
             flex: 1,
@@ -855,7 +857,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   }
 
   Widget _buildReassignCard() {
-    // make sure _selectedMechanics length matches _mechanicCount
     while (_selectedMechanics.length < _mechanicCount) {
       _selectedMechanics.add(null);
     }
@@ -926,7 +927,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                                 )
                                 .toList();
 
-                            // make sure is a validId and keep the current selection visible in the  dropdown
+                            // make sure is a validId and keep the current selection visible in the dropdown
                             if (_selectedMechanics[index] != null) {
                               Mechanics? currentMech;
                               try {

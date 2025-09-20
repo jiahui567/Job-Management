@@ -485,7 +485,9 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
 
             _selectedMechanic == null
                 ? const Center(
-                    child: Text("Select a mechanic to view schedule"),
+                    child: Text(
+                      "Select a mechanic to view schedule or to do calendar filtering",
+                    ),
                   )
                 : StreamBuilder<List<Jobs>>(
                     stream: _jobsController.getJobsByMechanic(
@@ -807,16 +809,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      color: const Color(0xFF233D4A),
-                      onPressed: () {
-                        setState(() {
-                          _currentDate = DateTime(
-                            _currentDate.year,
-                            _currentDate.month - 1,
-                            1,
-                          );
-                        });
-                      },
+                      color: Colors.transparent,
+                      onPressed: () {},
                     ),
                     Text(
                       '${_getMonthName(_currentDate.month)} ${_currentDate.year}',
@@ -828,16 +822,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      color: const Color(0xFF233D4A),
-                      onPressed: () {
-                        setState(() {
-                          _currentDate = DateTime(
-                            _currentDate.year,
-                            _currentDate.month + 1,
-                            1,
-                          );
-                        });
-                      },
+                      color: Colors.transparent,
+                      onPressed: () {},
                     ),
                   ],
                 ),

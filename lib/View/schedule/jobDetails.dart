@@ -29,7 +29,6 @@ class _WSJobDetailsWidgetState extends State<WSJobDetailsWidget> {
     _carPlateController.text = widget.job.carPlate ?? 'N/A';
     _vehicleIssueController.text = widget.job.jobType ?? 'N/A';
 
-    // Initially set from widget.job.reportedDateTime
     String initialReported = widget.job.reportedDateTime != null
         ? DateFormat(
             'EEEE, dd MMMM yyyy, hh:mm a',

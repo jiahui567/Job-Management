@@ -647,7 +647,6 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                 onChanged: canCheckVehicleArrival
                                     ? (value) async {
                                         if (value == true) {
-                                          // Update Firestore
                                           await FirebaseFirestore.instance
                                               .collection('jobs')
                                               .doc(job.id)
@@ -655,7 +654,6 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                                                 'vehArrivalCheck': true,
                                               });
 
-                                          // Update both local state and UI
                                           setStateCheckbox(() {
                                             isVehicleArrived = true;
                                           });
