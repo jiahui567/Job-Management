@@ -16,7 +16,6 @@ class Jobs {
   final String? jobDescription;
   final DateTime? reportedDateTime;
   final String title; // vehicle/service type
-  // final String? imageUrl;
   final bool vehArrivalCheck;
 
   Jobs({
@@ -74,10 +73,10 @@ class Jobs {
           ? [data['mechanicsId'].toString()]
           : <String>[],
       serviceId: data['serviceId'] ?? '',
-      // vehicleModel: data['vehicleModel'],
-      // carPlate: data['carPlate'],
-      // jobType: data['jobType'],
-      // jobDescription: null,
+      vehicleModel: data['vehicleModel'],
+      carPlate: data['carPlate'],
+      jobType: data['jobType'],
+      jobDescription: null,
       reportedDateTime: null,
       title: title ?? '-',
       reassignNotes: data['reassignNotes'],

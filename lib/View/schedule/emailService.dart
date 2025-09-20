@@ -37,6 +37,7 @@ class EmailService {
         );
 
       try {
+        // Send the email
         final sendReport = await send(message, _smtpServer);
         // If send() does not throw, consider email sent
         return true;

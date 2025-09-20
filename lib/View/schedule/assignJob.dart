@@ -83,7 +83,6 @@ class _WSAssignJobWidgetState extends State<WSAssignJobWidget> {
 
   @override
   Widget build(BuildContext context) {
-    // Make sure _selectedMechanics length in sync with _mechanicCount ((Havent
     while (_selectedMechanics.length < _mechanicCount) {
       _selectedMechanics.add(null);
     }
