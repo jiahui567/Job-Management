@@ -115,13 +115,13 @@ class _IVStockValueWidgetState extends State<IVStockValueWidget> {
                               subtitle: 'Total Stock Value',
                               titleColor: const Color(0xFF336A4A),
                             ),
-                            // Total Items (here we show units on hand; change to metrics.totalSkus if you prefer “distinct items”)
+                            // Total Items (here we show “distinct items”)
                             _MetricCard(
                               borderColor: const Color(0xFF780C28),
                               icon: Icons.inventory_2_outlined,
                               iconColor: const Color(0xFF780C28),
-                              title: comma(metrics.totalUnits),
-                              subtitle: 'Total Items (Units on Hand)',
+                              title: comma(metrics.totalSkus),
+                              subtitle: 'Total Items (Distinct Item on Hand)',
                               titleColor: const Color(0xFF35252f),
                             ),
                             // Highest Value Category
@@ -367,7 +367,7 @@ class _MetricCard extends StatelessWidget {
               Text(
                 title,
                 style: GoogleFonts.urbanist(
-                    fontSize: 20, fontWeight: FontWeight.w800, color: titleColor),
+                    fontSize: 18, fontWeight: FontWeight.w800, color: titleColor),
               ),
               const SizedBox(height: 4),
               Text(

@@ -53,7 +53,11 @@ class VehicleServiceController {
       for (final p in service.parts) {
         if (p.sparePartDocId == null) continue;
         final pRef = _spares.doc(p.sparePartDocId);
-        batch.update(pRef, {'quantity': FieldValue.increment(-p.quantity)});
+        batch.update(pRef, {
+          'quantity': FieldValue.increment(-p.quantity),
+          'totalUsed': FieldValue.increment(p.quantity),
+          'lastUsedAt': FieldValue.serverTimestamp(),
+        });
       }
     }
 
