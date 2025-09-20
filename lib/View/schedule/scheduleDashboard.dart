@@ -839,6 +839,61 @@ class _ScheduleDashboardState extends State<ScheduleDashboard> {
                     ),
                     SizedBox(height: 4),
 
+                    // Vehicle
+                    FutureBuilder<DocumentSnapshot>(
+                      future: FirebaseFirestore.instance
+                          .collection('services')
+                          .doc(job.serviceId)
+                          .get(),
+                      builder: (context, serviceSnapshot) {
+                        if (!serviceSnapshot.hasData) {
+                          return Text('Vehicle: Loading...');
+                        }
+
+                        final serviceData =
+                            serviceSnapshot.data!.data()
+                                as Map<String, dynamic>?;
+                        final vehicleId = serviceData?['vehicleId'] ?? '';
+
+                        if (vehicleId.isEmpty) {
+                          return Text('Vehicle: Not Available');
+                        }
+
+                        return FutureBuilder<DocumentSnapshot>(
+                          future: FirebaseFirestore.instance
+                              .collection('vehicles')
+                              .doc(vehicleId)
+                              .get(),
+                          builder: (context, vehicleSnapshot) {
+                            if (!vehicleSnapshot.hasData) {
+                              return Text('Vehicle: Loading...');
+                            }
+
+                            final vehicleData =
+                                vehicleSnapshot.data!.data()
+                                    as Map<String, dynamic>?;
+                            final brand = toTitleCase(
+                              vehicleData?['brand'] ?? 'Unknown',
+                            );
+                            final model = toTitleCase(
+                              vehicleData?['model'] ?? 'Unknown',
+                            );
+                            final plateNumber =
+                                vehicleData?['plateNumber'] ?? 'Unknown';
+
+                            return Text(
+                              '$brand $model - $plateNumber',
+                              style: GoogleFonts.notoSans(
+                                color: colors["RichTealBlue"],
+                                fontSize: 14,
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                    SizedBox(height: 8),
+
                     // Mechanics section (handle multiple)
                     if (job.mechanicsId.isEmpty)
                       Text('Mechanic: Not Assigned')
