@@ -727,33 +727,39 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   void initState() {
     super.initState();
     _currentDate = widget.currentDate;
+    _updateDateStatusMap();
+  }
 
+  void _updateDateStatusMap() {
     _dateStatusMap = {};
 
     for (var job in widget.jobs) {
       final dateKey = DateFormat('yyyy-MM-dd').format(job.assignDateTime);
-      // fallback
       final status = job.jobStatus;
 
-      if (_dateStatusMap.containsKey(dateKey)) {
-        // Keep higher priority (Pending > Progressing > Done)
-        final existing = _dateStatusMap[dateKey];
-        if (_priority(status) < _priority(existing!)) {
-          _dateStatusMap[dateKey] = status;
-        }
-      } else {
+      if (!_dateStatusMap.containsKey(dateKey)) {
+        _dateStatusMap[dateKey] = status;
+        continue;
+      }
+
+      final existingStatus = _dateStatusMap[dateKey]!;
+      final existingPriority = _getStatusPriority(existingStatus);
+      final newPriority = _getStatusPriority(status);
+
+      // Lower number = higher priority
+      if (newPriority < existingPriority) {
         _dateStatusMap[dateKey] = status;
       }
     }
   }
 
-  int _priority(String status) {
+  int _getStatusPriority(String status) {
     switch (status.toLowerCase()) {
-      case 'Pending':
-        return 1;
-      case 'Progressing':
+      case 'pending':
+        return 1; // Highest priority
+      case 'progressing':
         return 2;
-      case 'Done':
+      case 'done':
         return 3;
       default:
         return 4;
@@ -893,7 +899,6 @@ class _CalendarWidgetState extends State<CalendarWidget> {
           circleColor = colors["VibrantRed"];
           break;
         case 'progressing':
-        case 'in progress':
           circleColor = colors["VibrantOrange"];
           break;
         case 'done':
