@@ -355,7 +355,7 @@ class _MetricCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: borderColor,width: 1.5),
       ),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -369,7 +369,6 @@ class _MetricCard extends StatelessWidget {
                 style: GoogleFonts.urbanist(
                     fontSize: 18, fontWeight: FontWeight.w800, color: titleColor),
               ),
-              const SizedBox(height: 4),
               Text(
                 subtitle,
                 style: GoogleFonts.notoSans(
