@@ -59,13 +59,58 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
     return null;
   }
 
+  /// Malaysia mobile number validation:
+  /// - Accepts input with spaces/dashes/() and +60/0060.
+  /// - Converts to local form starting with 0 for validation.
+  /// - 011 must be 11 digits; 010–019 (except 011) must be 10 digits.
+  /// - < 10 digits or any letters => invalid.
   String? _validatePhone(String? v) {
-    final value = (v ?? '').trim();
-    if (value.isEmpty) return 'Please enter phone number';
-    if (!RegExp(r'^[0-9+\-\s]{7,20}$').hasMatch(value)) {
-      return 'Invalid phone number';
+    final raw = (v ?? '').trim();
+
+    if (raw.isEmpty) return 'Please enter phone number';
+    if (RegExp(r'[A-Za-z]').hasMatch(raw)) {
+      return 'Invalid phone number (letters not allowed)';
     }
-    return null;
+
+    // Keep digits only for length/prefix checks.
+    String digits = raw.replaceAll(RegExp(r'\D'), '');
+
+    // Normalize +60 / 0060 to local 0XXXXXXXXX pattern for validation.
+    if (digits.startsWith('0060')) {
+      digits = digits.substring(4); // remove 0060
+      if (!digits.startsWith('0')) digits = '0$digits';
+    } else if (raw.startsWith('+60') || digits.startsWith('60')) {
+      // handle +60XXXX or 60XXXX
+      digits = digits.startsWith('60') ? digits.substring(2) : digits;
+      if (!digits.startsWith('0')) digits = '0$digits';
+    }
+
+    // At this point `digits` should be like 0XXXXXXXXX
+    if (digits.length < 10) {
+      return 'Invalid phone number (too short)';
+    }
+    if (!digits.startsWith('01')) {
+      return 'Invalid phone number (must start with 01)';
+    }
+
+    final prefix3 = digits.length >= 3 ? digits.substring(0, 3) : '';
+
+    if (prefix3 == '011') {
+      if (digits.length != 11) {
+        return 'Numbers starting with 011 must be 11 digits';
+      }
+    } else {
+      // 010–019 except 011 must be 10 digits
+      final p = int.tryParse(prefix3);
+      if (p == null || p < 10 || p > 19) {
+        return 'Invalid mobile prefix (expected 010–019)';
+      }
+      if (digits.length != 10) {
+        return 'Numbers starting with $prefix3 must be 10 digits';
+      }
+    }
+
+    return null; // valid
   }
 
   Future<void> _saveCustomer() async {
@@ -183,7 +228,7 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                   ),
                   const SizedBox(height: 10),
 
-                  // ── Gender picker (inline error identical to TextFormField)
+                  // Gender picker
                   FormField<String>(
                     validator: (_) =>
                         _gender == null ? 'Please select gender' : null,
@@ -207,8 +252,6 @@ class _AddCustomerPageState extends State<AddCustomerPage> {
                           PopupMenuItem(value: 'Female', child: Text('Female')),
                         ],
                         child: InputDecorator(
-                          // Pass the error text here so Flutter renders it
-                          // the same as other fields (color & position).
                           decoration: _ffInput(
                             'Gender',
                           ).copyWith(errorText: state.errorText),
