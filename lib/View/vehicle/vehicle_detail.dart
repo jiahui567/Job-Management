@@ -791,41 +791,28 @@ class _VMVehicleDetailWidgetState extends State<VMVehicleDetailWidget> {
                                                   children: [
                                                     const SizedBox(height: 5),
                                                     Row(
-                                                      mainAxisAlignment:
-                                                          MainAxisAlignment
-                                                              .spaceBetween,
+                                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                                       children: [
-                                                        Text(
-                                                          serviceType,
-                                                          style: Theme.of(context)
-                                                              .textTheme
-                                                              .titleMedium
-                                                              ?.copyWith(
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                                color: Colors
-                                                                    .black,
-                                                            fontSize: 18,
-                                                              ),
+                                                        Flexible(
+                                                          child: Text(
+                                                            serviceType,
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                              fontWeight: FontWeight.w700,
+                                                              color: Colors.black,
+                                                              fontSize: 18,
+                                                            ),
+                                                          ),
                                                         ),
+                                                        const SizedBox(width: 8), // spacing so date is not cramped
                                                         Text(
-                                                          serviceDate != null
-                                                              ? dateFmt.format(
-                                                                  serviceDate,
-                                                                )
-                                                              : '-',
-                                                          style: Theme.of(context)
-                                                              .textTheme
-                                                              .titleMedium
-                                                              ?.copyWith(
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                color: Colors
-                                                                    .black,
+                                                          serviceDate != null ? dateFmt.format(serviceDate) : '-',
+                                                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                                            fontWeight: FontWeight.w600,
+                                                            color: Colors.black,
                                                             fontSize: 16,
-                                                              ),
+                                                          ),
                                                         ),
                                                       ],
                                                     ),
