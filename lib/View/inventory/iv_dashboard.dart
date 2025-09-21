@@ -448,7 +448,8 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
   }
 
   _InventoryStats _calculateStats(
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs) {
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+      ) {
     if (docs.isEmpty) {
       return const _InventoryStats(
         totalItems: 0,
@@ -460,30 +461,34 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
       );
     }
 
-    int totalItems = 0;
-    int lowStock = 0;
-    int outOfStock = 0;
-    double totalValue = 0;
+    int totalItems = 0;       // sum of positive quantities only
+    int lowStock = 0;         // quantity > 0 && quantity < minStock
+    int outOfStock = 0;       // quantity <= 0
+    double totalValue = 0;    // value uses positive quantities only
+
     final Map<String, int> quantityByCategory = {};
 
     for (final doc in docs) {
       final data = doc.data();
-      final quantity = _parseInt(data['quantity']);
+      final int quantity = _parseInt(data['quantity']);
+      final int minStock = _parseInt(data['minStock']);
+      final String category = _parseCategory(data['category']);
 
-      totalItems += quantity;
-
-      if (quantity == 0) {
+      // Availability buckets
+      if (quantity <= 0) {
         outOfStock++;
-      } else if (0 < quantity && quantity < data['minStock']) {
+      } else if (quantity < minStock) {
         lowStock++;
       }
 
-      final unitValue = _resolveUnitValue(data);
-      totalValue += unitValue * quantity;
+      // Clamp negative qty to 0 for totals, value, and chart
+      final int posQty = quantity > 0 ? quantity : 0;
 
-      final category = _parseCategory(data['category']);
-      quantityByCategory[category] =
-          (quantityByCategory[category] ?? 0) + quantity;
+      totalItems += posQty;
+      final unitValue = _resolveUnitValue(data);
+      totalValue += unitValue * posQty;
+
+      quantityByCategory[category] = (quantityByCategory[category] ?? 0) + posQty;
     }
 
     final breakdown = _buildCategorySlices(quantityByCategory);
@@ -534,41 +539,38 @@ class _IVDashboardPageState extends State<IVDashboardPage> {
   }
 
   List<_CategorySlice> _buildCategorySlices(Map<String, int> categoryData) {
-    if (categoryData.isEmpty) {
-      return const <_CategorySlice>[];
-    }
+    if (categoryData.isEmpty) return const <_CategorySlice>[];
 
-    final totalQuantity =
-        categoryData.values.fold<int>(0, (sum, qty) => sum + qty);
-    if (totalQuantity == 0) {
-      return const <_CategorySlice>[];
-    }
+    // totalQuantity is now sum of (positive-only) values
+    final int totalQuantity =
+    categoryData.values.fold<int>(0, (sum, qty) => sum + qty);
+    if (totalQuantity == 0) return const <_CategorySlice>[];
 
+    // Keep only categories that have a positive quantity for the chart
     final entries = categoryData.entries
-        .where((entry) => entry.value > 0)
+        .where((e) => e.value > 0)
         .toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    if (entries.isEmpty) {
-      return const <_CategorySlice>[];
-    }
+    if (entries.isEmpty) return const <_CategorySlice>[];
 
     final List<MapEntry<String, int>> topEntries =
-        entries.take(5).toList(growable: true);
+    entries.take(5).toList(growable: true);
+
     if (entries.length > 5) {
       final othersTotal =
-          entries.skip(5).fold<int>(0, (sum, entry) => sum + entry.value);
+      entries.skip(5).fold<int>(0, (sum, e) => sum + e.value);
       if (othersTotal > 0) {
         topEntries.add(MapEntry('Others', othersTotal));
       }
     }
 
     return topEntries
-        .map((entry) => _CategorySlice(
-              entry.key,
-              (entry.value / totalQuantity) * 100,
-              entry.value,
-            ))
+        .map((e) => _CategorySlice(
+      e.key,
+      (e.value / totalQuantity) * 100.0,
+      e.value,
+    ))
         .toList();
   }
 }

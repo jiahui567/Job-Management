@@ -466,9 +466,28 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
               ),
             const SizedBox(height: 16),
 
+            if (_selectedMechanic?.email.isNotEmpty ?? false)
+              Row(
+                children: [
+                  Icon(Icons.email, size: 16, color: colors["CharcoalNavy"]),
+                  const SizedBox(width: 6),
+                  Text(
+                    _selectedMechanic!.email,
+                    style: GoogleFonts.urbanist(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: colors["CharcoalNavy"]!.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ],
+              ),
+            const SizedBox(height: 16),
+
             _selectedMechanic == null
                 ? const Center(
-                    child: Text("Select a mechanic to view schedule"),
+                    child: Text(
+                      "Select a mechanic to view schedule or to do calendar filtering",
+                    ),
                   )
                 : StreamBuilder<List<Jobs>>(
                     stream: _jobsController.getJobsByMechanic(
@@ -708,33 +727,39 @@ class _CalendarWidgetState extends State<CalendarWidget> {
   void initState() {
     super.initState();
     _currentDate = widget.currentDate;
+    _updateDateStatusMap();
+  }
 
+  void _updateDateStatusMap() {
     _dateStatusMap = {};
 
     for (var job in widget.jobs) {
       final dateKey = DateFormat('yyyy-MM-dd').format(job.assignDateTime);
-      // fallback
       final status = job.jobStatus;
 
-      if (_dateStatusMap.containsKey(dateKey)) {
-        // Keep higher priority (Pending > Progressing > Done)
-        final existing = _dateStatusMap[dateKey];
-        if (_priority(status) < _priority(existing!)) {
-          _dateStatusMap[dateKey] = status;
-        }
-      } else {
+      if (!_dateStatusMap.containsKey(dateKey)) {
+        _dateStatusMap[dateKey] = status;
+        continue;
+      }
+
+      final existingStatus = _dateStatusMap[dateKey]!;
+      final existingPriority = _getStatusPriority(existingStatus);
+      final newPriority = _getStatusPriority(status);
+
+      // Lower number = higher priority
+      if (newPriority < existingPriority) {
         _dateStatusMap[dateKey] = status;
       }
     }
   }
 
-  int _priority(String status) {
+  int _getStatusPriority(String status) {
     switch (status.toLowerCase()) {
-      case 'Pending':
-        return 1;
-      case 'Progressing':
+      case 'pending':
+        return 1; // Highest priority
+      case 'progressing':
         return 2;
-      case 'Done':
+      case 'done':
         return 3;
       default:
         return 4;
@@ -790,16 +815,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.chevron_left_rounded),
-                      color: const Color(0xFF233D4A),
-                      onPressed: () {
-                        setState(() {
-                          _currentDate = DateTime(
-                            _currentDate.year,
-                            _currentDate.month - 1,
-                            1,
-                          );
-                        });
-                      },
+                      color: Colors.transparent,
+                      onPressed: () {},
                     ),
                     Text(
                       '${_getMonthName(_currentDate.month)} ${_currentDate.year}',
@@ -811,16 +828,8 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                     ),
                     IconButton(
                       icon: const Icon(Icons.chevron_right_rounded),
-                      color: const Color(0xFF233D4A),
-                      onPressed: () {
-                        setState(() {
-                          _currentDate = DateTime(
-                            _currentDate.year,
-                            _currentDate.month + 1,
-                            1,
-                          );
-                        });
-                      },
+                      color: Colors.transparent,
+                      onPressed: () {},
                     ),
                   ],
                 ),
@@ -890,7 +899,6 @@ class _CalendarWidgetState extends State<CalendarWidget> {
           circleColor = colors["VibrantRed"];
           break;
         case 'progressing':
-        case 'in progress':
           circleColor = colors["VibrantOrange"];
           break;
         case 'done':
@@ -960,9 +968,12 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                             );
 
                             // Get service data for complete job information
-                            final serviceType = serviceData['serviceType'] ?? 'Unknown Service';
+                            final serviceType =
+                                serviceData['serviceType'] ?? 'Unknown Service';
                             final jobDescription = serviceData['remarks'] ?? '';
-                            final serviceDate = (serviceData['serviceDate'] as Timestamp?)?.toDate();
+                            final serviceDate =
+                                (serviceData['serviceDate'] as Timestamp?)
+                                    ?.toDate();
 
                             // Create updated job with complete information
                             final updatedJob = job.copyWith(
@@ -971,7 +982,10 @@ class _CalendarWidgetState extends State<CalendarWidget> {
                               reportedDateTime: serviceDate,
                             );
 
-                            return widget.buildTaskItem(updatedJob, serviceData);
+                            return widget.buildTaskItem(
+                              updatedJob,
+                              serviceData,
+                            );
                           },
                         );
                       },

@@ -43,13 +43,17 @@ class JobsController {
         .where('jobStatus', isEqualTo: 'Pending')
         .snapshots()
         .map((snapshot) {
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        return Jobs.fromFirestore(data, doc.id);
-      }).where((job) {
-        return job.mechanicsId.isEmpty || job.mechanicsId.every((e) => e.trim().isEmpty);
-      }).toList();
-    });
+          return snapshot.docs
+              .map((doc) {
+                final data = doc.data();
+                return Jobs.fromFirestore(data, doc.id);
+              })
+              .where((job) {
+                return job.mechanicsId.isEmpty ||
+                    job.mechanicsId.every((e) => e.trim().isEmpty);
+              })
+              .toList();
+        });
   }
 
   Future<List<Jobs>> getJobsByMechanicOnce({
@@ -72,5 +76,4 @@ class JobsController {
         .toList();
     return jobs;
   }
-
 }

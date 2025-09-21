@@ -19,47 +19,32 @@ class VehicleServiceController {
 
   Future<void> addService(
       vm.Service service, {
-        File? attachment,
+        String? attachmentB64,
+        String? attachmentMime,
         bool decrementStock = false,
       }) async {
     final docRef = _services.doc();
-    final jobRef     = _jobs.doc();
-    String? b64;
-    String? mime;
+    final jobRef = _jobs.doc();
 
-    if (attachment != null) {
-      if (!await attachment.exists()) {
-        throw Exception('Attachment file not found: ${attachment.path}');
-      }
-      final bytes = await _readBytes(attachment);               // Uint8List
-      mime = lookupMimeType(attachment.path, headerBytes: bytes) ?? 'application/octet-stream';
-
-      // Guard against Firestore 1 MiB doc limit (Base64 adds ~33% overhead)
-      // Keep image <= ~700KB in bytes (rough guide)
-      if (bytes.lengthInBytes > 900 * 1024) {
-        throw Exception('Image too large for Firestore document (~>900KB). Please use a smaller image.');
-      }
-
-      b64 = base64Encode(bytes); // <-- store this
-    }
-
-    final toSave = service.copyWith(
-      // you can remove attachmentUrl since we’re not using Storage
-    );
+    // Build service data
+    final toSave = service.copyWith();
 
     final data = toSave.toJson()
       ..remove('attachmentUrl')
-      ..['attachmentB64'] = b64        // nullable; only present if image picked
-      ..['attachmentMime'] = mime;
+      ..['attachmentB64'] = attachmentB64 // nullable
+      ..['attachmentMime'] = attachmentMime;
 
+    // Create a job record along with service
     final jobPayload = <String, dynamic>{
-      'serviceId'      : docRef.id,
-      'mechanicsId'    : [],
-      'jobStatus'      : 'Pending',
+      'serviceId': docRef.id,
+      'mechanicsId': [],
+      'jobStatus': 'Pending',
       'vehArrivalCheck': false,
-      'assignDateTime' : FieldValue.serverTimestamp(),
-      'reassignNotes'      : '',
+      'assignDateTime': FieldValue.serverTimestamp(),
+      'reassignNotes': '',
     };
+
+    // Batch commit both service and job
     final batch = _db.batch();
     batch.set(docRef, data);
     batch.set(jobRef, jobPayload);
@@ -68,12 +53,17 @@ class VehicleServiceController {
       for (final p in service.parts) {
         if (p.sparePartDocId == null) continue;
         final pRef = _spares.doc(p.sparePartDocId);
-        batch.update(pRef, {'quantity': FieldValue.increment(-p.quantity)});
+        batch.update(pRef, {
+          'quantity': FieldValue.increment(-p.quantity),
+          'totalUsed': FieldValue.increment(p.quantity),
+          'lastUsedAt': FieldValue.serverTimestamp(),
+        });
       }
     }
 
     await batch.commit();
   }
+
 
   Future<Map<String, dynamic>> fetchServiceBundle(String serviceId) async {
     final svcSnap = await _db.collection('services').doc(serviceId).get();

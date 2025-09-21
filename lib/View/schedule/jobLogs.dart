@@ -5,10 +5,11 @@ import 'package:intl/intl.dart';
 import '../../Controller/mechanics_controller.dart';
 import '../../Model/jobs_model.dart';
 import '../../Model/mechanics_model.dart';
-import '../cms/cus_profile.dart';
+import '../crm/cus_profile.dart';
 import '../invoice/inv_createInvoice.dart';
 import '../vehicle/vehicle_detail.dart';
 import 'colouring.dart';
+import 'emailService.dart';
 
 class WSJobLogWidget extends StatefulWidget {
   final Jobs job;
@@ -27,7 +28,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   List<Mechanics> _mechanicsList = [];
   String _existingReassignNotes = '';
   bool _loadingNotes = true;
-  // final TextEditingController _jobDescController = TextEditingController();
   String? _vehicleId;
   String? _customerId;
   bool _linking = true;
@@ -37,7 +37,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     super.initState();
     _fetchMechanicNames();
     _fetchReassignNotes();
-    // _fetchJobDescription();
     _initializeTimelineStages();
     _resolveIds();
     MechanicsController().getAllMechanics().then((list) {
@@ -49,7 +48,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
 
   Future<void> _resolveIds() async {
     try {
-      // 1) service → vehicleId
+      // service → vehicleId
       final service = await FirebaseFirestore.instance
           .collection('services')
           .doc(widget.job.serviceId)
@@ -58,7 +57,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
       final vId = service.data()?['vehicleId'] as String?;
       String? cId;
 
-      // 2) vehicle → customerId
+      // vehicle → customerId
       if (vId != null && vId.isNotEmpty) {
         final vehicle = await FirebaseFirestore.instance
             .collection('vehicles')
@@ -104,7 +103,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         status = 'Pending';
       }
 
-      // Use assignDateTime / keep previous timestamp if needed
       final timestamp = widget.job.assignDateTime;
 
       return {
@@ -131,33 +129,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
     }
   }
 
-  // Future<void> _fetchJobDescription() async {
-  //   if (widget.job.serviceId.isEmpty) {
-  //     _jobDescController.text = 'N/A';
-  //     return;
-  //   }
-  //
-  //   final doc = await FirebaseFirestore.instance
-  //       .collection('services')
-  //       .doc(widget.job.serviceId)
-  //       .get();
-  //
-  //   if (doc.exists) {
-  //     final remarks = doc.data()?['remarks']?.toString().trim() ?? 'N/A';
-  //     final formatted = remarks.isEmpty
-  //         ? 'N/A'
-  //         : remarks[0].toUpperCase() +
-  //               (remarks.length > 1 ? remarks.substring(1) : '');
-  //     setState(() {
-  //       _jobDescController.text = formatted;
-  //     });
-  //   } else {
-  //     setState(() {
-  //       _jobDescController.text = 'N/A';
-  //     });
-  //   }
-  // }
-
   Future<void> _updateStageChecked(
     String stageTitle,
     String key,
@@ -167,7 +138,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         .collection('jobs')
         .doc(widget.job.id);
 
-    // Use dot notation to update nested map keys
     await docRef.update({'stageChecked.$stageTitle.$key': value});
 
     // Also update local state
@@ -385,7 +355,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             Row(
               children: [
                 Expanded(flex: 3, child: Container()),
-                // empty space for icon/title
                 Expanded(
                   flex: 1,
                   child: Divider(color: colors["CharcoalNavy"], thickness: 1),
@@ -469,6 +438,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               ],
             ),
           ),
+
           // Vertical line separator
           Container(
             width: 1,
@@ -476,6 +446,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
             color: colors["CharcoalNavy"]?.withValues(alpha: 0.5),
             margin: const EdgeInsets.symmetric(horizontal: 8),
           ),
+
           // Progressing checkbox
           Expanded(
             flex: 1,
@@ -517,6 +488,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                   : null,
             ),
           ),
+
           // Done checkbox
           Expanded(
             flex: 1,
@@ -615,7 +587,8 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                         onTap: () {
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (context) => const INVCreateNewInvWidget(),
+                              builder: (context) =>
+                                  const INVCreateNewInvWidget(),
                             ),
                           );
                         },
@@ -777,7 +750,8 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         // Job Description
         _buildDetailRow(
           Icons.description,
-          widget.job.jobDescription != null && widget.job.jobDescription!.isNotEmpty
+          widget.job.jobDescription != null &&
+                  widget.job.jobDescription!.isNotEmpty
               ? toTitleCase(widget.job.jobDescription!)
               : 'No remarks',
           jobStatus['color'],
@@ -883,7 +857,6 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
   }
 
   Widget _buildReassignCard() {
-    // make sure _selectedMechanics length matches _mechanicCount
     while (_selectedMechanics.length < _mechanicCount) {
       _selectedMechanics.add(null);
     }
@@ -944,19 +917,35 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                             if (!snapshot.hasData) {
                               return Center(child: CircularProgressIndicator());
                             }
-                            final mechanicsList = snapshot.data!;
+                            final mechanicsList = snapshot.data!
+                                .where(
+                                  (m) =>
+                                      // exclude already assigned
+                                      !widget.job.mechanicsId.contains(m.id) &&
+                                      // exclude already chosen in other dropdowns
+                                      !_selectedMechanics.contains(m.id),
+                                )
+                                .toList();
 
-                            // make sure _selectedMechanics[index] is a validId
-                            if (_selectedMechanics[index] != null &&
-                                !mechanicsList.any(
+                            // make sure is a validId and keep the current selection visible in the dropdown
+                            if (_selectedMechanics[index] != null) {
+                              Mechanics? currentMech;
+                              try {
+                                currentMech = snapshot.data!.firstWhere(
                                   (m) => m.id == _selectedMechanics[index],
-                                )) {
-                              _selectedMechanics[index] = null;
+                                );
+                              } catch (e) {
+                                currentMech = null;
+                              }
+
+                              if (currentMech != null &&
+                                  !mechanicsList.contains(currentMech)) {
+                                mechanicsList.add(currentMech);
+                              }
                             }
 
                             return DropdownButtonFormField<String>(
                               value: _selectedMechanics[index],
-                              // should match a mech.id
                               items: mechanicsList.map((mech) {
                                 return DropdownMenuItem(
                                   value: mech.id, // ID, not name
@@ -1105,7 +1094,9 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
               ),
               IconButton(
                 icon: Icon(Icons.add, size: 14, color: colors["DarkCyanBlue"]),
-                onPressed: _mechanicCount < _mechanicsList.length
+                onPressed:
+                    _mechanicCount <
+                        (_mechanicsList.length - widget.job.mechanicsId.length)
                     ? () {
                         setState(() {
                           _mechanicCount++;
@@ -1113,6 +1104,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                         });
                       }
                     : null,
+
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
               ),
@@ -1148,6 +1140,15 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
 
         // Both mechanic and notes are valid
         try {
+          // Get mechanic details for email
+          final List<Mechanics> assignedMechanics = [];
+          for (final mechanicId in _selectedMechanics.whereType<String>()) {
+            final mechanic = _mechanicsList.firstWhere(
+              (m) => m.id == mechanicId,
+            );
+            assignedMechanics.add(mechanic);
+          }
+
           final updatedNotes = _existingReassignNotes.isNotEmpty
               ? '$_existingReassignNotes\n- ${_notesController.text.trim()} (${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now())})'
               : '- ${_notesController.text.trim()} (${DateFormat('dd MMM yyyy, hh:mm a').format(DateTime.now())})';
@@ -1161,12 +1162,46 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
                 'reassignNotes': updatedNotes,
               });
 
+          // Send reassignment emails
+          final List<String> successfulEmails = [];
+          final List<String> failedEmails = [];
+
+          for (final mechanic in assignedMechanics) {
+            final emailSent = await EmailService.sendJobAssignmentEmail(
+              toEmail: mechanic.email,
+              mechanicName: mechanic.mechanicName,
+              jobType: widget.job.jobType ?? 'N/A',
+              jobDescription: widget.job.jobDescription ?? 'No description',
+              mechanicNames: assignedMechanics
+                  .map((m) => m.mechanicName)
+                  .toList(),
+              assignDateTime: DateTime.now(),
+              isReassign: true,
+              reassignNotes: _notesController.text.trim(),
+            );
+
+            if (emailSent) {
+              successfulEmails.add(mechanic.mechanicName);
+            } else {
+              failedEmails.add(mechanic.mechanicName);
+            }
+          }
+
           setState(() {
             _existingReassignNotes = updatedNotes;
           });
 
+          // Show success message with email status
+          String message = 'Job reassigned successfully!';
+          if (successfulEmails.isNotEmpty) {
+            message += '\nEmail sent to: ${successfulEmails.join(', ')}';
+          }
+          if (failedEmails.isNotEmpty) {
+            message += '\nFailed to send email to: ${failedEmails.join(', ')}';
+          }
+
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Job reassigned successfully!')),
+            SnackBar(content: Text(message), duration: Duration(seconds: 5)),
           );
 
           _notesController.clear();
@@ -1183,7 +1218,7 @@ class _WSJobLogWidgetState extends State<WSJobLogWidget> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       child: Text(
-        'Update',
+        'Update and Notify',
         style: GoogleFonts.urbanist(
           color: Colors.white,
           fontSize: 16,

@@ -115,19 +115,24 @@ class _INVCreateNewInvWidgetState extends State<INVCreateNewInvWidget> {
 
   Future<void> _onServiceSelected(String serviceId, String serviceName) async {
     try {
+      BuildContext? dialogCtx;
       // Show loading indicator
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (context) => const Center(child: CircularProgressIndicator()),
+        builder: (ctx) {
+          dialogCtx = ctx;
+          return Center(child: CircularProgressIndicator());
+        },
       );
 
       // Get service details with customer and vehicle info
       final serviceDetails = await _invoiceService.getServiceWithDetails(serviceId);
 
       // Dismiss loading indicator
-      Navigator.of(context).pop();
-
+      if (dialogCtx != null && Navigator.canPop(dialogCtx!)) {
+        Navigator.of(dialogCtx!).pop();
+      }
       if (serviceDetails.isNotEmpty) {
         final serviceData = serviceDetails['service'] as Map<String, dynamic>;
         final vehicleData = serviceDetails['vehicle'] as Map<String, dynamic>;
@@ -227,6 +232,7 @@ class _INVCreateNewInvWidgetState extends State<INVCreateNewInvWidget> {
                           final serviceName = service['serviceType'] ?? 'Unnamed Service';
                           final serviceId = service['id'] as String;
                           final grandTotal = (service['grandTotal'] ?? 0.0).toDouble();
+                          final plateNumber = service['plateNumber'] ?? 'Unknown Plate';
 
                           return Card(
                             child: ListTile(
@@ -234,6 +240,7 @@ class _INVCreateNewInvWidgetState extends State<INVCreateNewInvWidget> {
                               subtitle: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Text('Car Plate: $plateNumber'),
                                   Text('Date: ${_formatDate((service['serviceDate'] as Timestamp).toDate())}'),
                                   Text('Amount: RM ${grandTotal.toStringAsFixed(2)}'),
                                 ],

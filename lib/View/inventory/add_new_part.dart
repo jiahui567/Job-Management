@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
-
+import 'package:permission_handler/permission_handler.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -19,9 +21,7 @@ class IVAddNewPartsWidget extends StatefulWidget {
 }
 
 class _PartEntry {
-  final GlobalKey<FormState> formKey = GlobalKey<FormState>();
   final TextEditingController name = TextEditingController();
-  final TextEditingController partId = TextEditingController();
   final TextEditingController description = TextEditingController();
   final TextEditingController quantity = TextEditingController();
   final TextEditingController minStock = TextEditingController();
@@ -29,30 +29,26 @@ class _PartEntry {
   final TextEditingController sellPrice = TextEditingController();
 
   String? category;
-  String? unitType;
   DateTime? expectedDate;
   Uint8List? imageBytes;
   String? imageBase64;
 
   void reset() {
     name.clear();
-    partId.clear();
     description.clear();
     quantity.clear();
     minStock.clear();
     cost.clear();
     sellPrice.clear();
     category = null;
-    unitType = null;
     expectedDate = null;
     imageBytes = null;
     imageBase64 = null;
-    formKey.currentState?.reset();
+
   }
 
   void dispose() {
     name.dispose();
-    partId.dispose();
     description.dispose();
     quantity.dispose();
     minStock.dispose();
@@ -63,6 +59,7 @@ class _PartEntry {
 
 class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   final scaffoldKey = GlobalKey<ScaffoldState>();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final SparePartController _controller = SparePartController();
   final ImagePicker _picker = ImagePicker();
 
@@ -85,13 +82,6 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
     'Consumables',
   ];
 
-  final List<String> _unitTypes = const [
-    'Pieces (pcs)',
-    'Boxes',
-    'Liters',
-    'Meters',
-    'Kilograms',
-  ];
 
   @override
   void initState() {
@@ -122,11 +112,10 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   }
 
   Future<void> _addAnotherPart() async {
-    final entry = _parts[_activeIndex];
-    final isValid = entry.formKey.currentState?.validate() ?? false;
+    final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Complete Part ${_activeIndex + 1} before adding a new one.')),
+        SnackBar(content: Text('Please complete Part ${_activeIndex + 1} before adding a new one.')),
       );
       return;
     }
@@ -136,6 +125,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
       _activeIndex = _parts.length - 1;
     });
   }
+
 
   void _removePart(int index) {
     if (_parts.length == 1) {
@@ -159,19 +149,134 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   }
 
   Future<void> _pickImageFor(int index) async {
-    final picked = await _picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 1600,
-      imageQuality: 85,
+    // 1) Let user choose source
+    final source = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (_) => SafeArea(
+        child: Wrap(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Camera'),
+              onTap: () => Navigator.pop(context, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Gallery'),
+              onTap: () => Navigator.pop(context, 'gallery'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
     );
-    if (picked == null) return;
 
-    final bytes = await picked.readAsBytes();
-    setState(() {
-      _parts[index].imageBytes = bytes;
-      _parts[index].imageBase64 = base64Encode(bytes);
-    });
+    if (source == null) return; // user cancelled
+
+    // 2) Request permission(s)
+    try {
+      if (source == 'camera') {
+        final cam = await Permission.camera.request();
+        if (!cam.isGranted) {
+          if (cam.isPermanentlyDenied) {
+            await _showOpenSettingsSnack('Camera permission permanently denied. Open Settings to enable.');
+          } else {
+            _showSnack('Camera permission is required');
+          }
+          return;
+        }
+      } else {
+        // gallery
+        final ok = await _requestMediaAccessPermission();
+        if (!ok) return;
+      }
+    } catch (e) {
+      _showSnack('Permission error: $e');
+      return;
+    }
+
+    // 3) Pick image (camera or gallery)
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: source == 'camera' ? ImageSource.camera : ImageSource.gallery,
+        preferredCameraDevice: CameraDevice.rear,
+        imageQuality: 85,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (picked == null) return;
+
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+
+      setState(() {
+        _parts[index].imageBytes = bytes;
+        _parts[index].imageBase64 = base64Encode(bytes);
+      });
+    } catch (e) {
+      _showSnack('Failed to pick image: $e');
+    }
   }
+  Future<bool> _requestMediaAccessPermission() async {
+    if (Platform.isAndroid) {
+      final info = await DeviceInfoPlugin().androidInfo;
+      final sdk = info.version.sdkInt;
+      if (sdk >= 33) {
+        final p = await Permission.photos.request(); // READ_MEDIA_IMAGES via plugin
+        if (p.isGranted) return true;
+        if (p.isPermanentlyDenied) {
+          await _showOpenSettingsSnack('Photos permission permanently denied. Open Settings to enable.');
+          return false;
+        }
+        _showSnack('Photos permission is required');
+        return false;
+      } else {
+        final p = await Permission.storage.request();
+        if (p.isGranted) return true;
+        if (p.isPermanentlyDenied) {
+          await _showOpenSettingsSnack('Storage permission permanently denied. Open Settings to enable.');
+          return false;
+        }
+        _showSnack('Storage permission is required');
+        return false;
+      }
+    } else if (Platform.isIOS) {
+      final p = await Permission.photos.request();
+      if (p.isGranted) return true;
+      if (p.isPermanentlyDenied) {
+        await _showOpenSettingsSnack('Photos permission permanently denied. Open Settings to enable.');
+        return false;
+      }
+      _showSnack('Photos permission is required');
+      return false;
+    } else {
+      _showSnack('Unsupported platform');
+      return false;
+    }
+  }
+
+  Future<void> _showOpenSettingsSnack(String msg) async {
+    if (!mounted) return;
+    final controller = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        action: SnackBarAction(
+          label: 'Settings',
+          onPressed: () => openAppSettings(),
+        ),
+      ),
+    );
+    await controller.closed;
+  }
+
+// tiny helper you already have style-wise
+  void _showSnack(String msg) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
+
 
   void _removeImageFor(int index) {
     setState(() {
@@ -181,17 +286,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   }
 
   bool _validateAllParts() {
-    for (var i = 0; i < _parts.length; i++) {
-      final form = _parts[i].formKey.currentState;
-      if (!(form?.validate() ?? false)) {
-        setState(() => _activeIndex = i);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Please fix the highlighted fields in Part ${i + 1}.')),
-        );
-        return false;
-      }
-    }
-    return true;
+    return _formKey.currentState?.validate() ?? false;
   }
 
   bool _validateRequestDetails() {
@@ -223,9 +318,8 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   Future<bool> _checkForRemoteDuplicates() async {
     for (var i = 0; i < _parts.length; i++) {
       final entry = _parts[i];
-      final partId = entry.partId.text.trim();
       final partName = entry.name.text.trim();
-      final exists = await _controller.partExists(partId: partId, partName: partName);
+      final exists = await _controller.partExists( partName: partName);
       if (exists) {
         if (!mounted) return false;
         setState(() => _activeIndex = i);
@@ -238,83 +332,63 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
     return true;
   }
 
-  bool _checkForLocalDuplicates() {
-    final seen = <String>{};
-    for (var i = 0; i < _parts.length; i++) {
-      final id = _parts[i].partId.text.trim().toLowerCase();
-      if (seen.contains(id)) {
-        setState(() => _activeIndex = i);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Duplicate Part ID found in Part ${i + 1}.')), 
-        );
-        return false;
-      }
-      seen.add(id);
-    }
-    return true;
-  }
+
 
   Future<void> _submit() async {
     if (_submitting) return;
-    if (!_validateAllParts() || !_validateRequestDetails() || !_checkForLocalDuplicates()) {
+
+    // Your existing local validations
+    if (!_validateAllParts() || !_validateRequestDetails()) {
       return;
     }
 
     setState(() => _submitting = true);
 
     try {
-      if (!await _checkForRemoteDuplicates()) {
+      // Remote duplicate check (kept)
+      final ok = await _checkForRemoteDuplicates();
+      if (!ok) {
         if (mounted) setState(() => _submitting = false);
         return;
       }
-
-      if (!mounted) {
-        return;
-      }
-
-      final confirm = await showDialog<bool>(
-        context: context,
-        builder: (_) => AlertDialog(
-          title: const Text('Submit request?'),
-          content: Text('Request ${_parts.length} part${_parts.length == 1 ? '' : 's'} for approval?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2CA212),
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
-      );
-
-      if (confirm != true) {
-        if (mounted) setState(() => _submitting = false);
-        return;
-      }
+      if (!mounted) return;
 
       final now = DateTime.now();
+
       for (final entry in _parts) {
-        final qty = int.parse(entry.quantity.text.trim());
-        final minStock = int.parse(entry.minStock.text.trim());
-        final cost = double.parse(entry.cost.text.trim());
-        final sell = double.parse(entry.sellPrice.text.trim());
+        // Guard required nullable fields (avoid `!` crash)
+        if (entry.category == null || entry.expectedDate == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Please fill in Category, Unit Type, and Expected Date for all parts.')),
+            );
+            setState(() => _submitting = false);
+          }
+          return;
+        }
+
+        final qty = int.tryParse(entry.quantity.text.trim());
+        final minStock = int.tryParse(entry.minStock.text.trim());
+        final cost = double.tryParse(entry.cost.text.trim());
+        final sell = double.tryParse(entry.sellPrice.text.trim());
+
+        if (qty == null || minStock == null || cost == null || sell == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Quantity, Min Stock, Cost, and Sell Price must be valid numbers.')),
+            );
+            setState(() => _submitting = false);
+          }
+          return;
+        }
 
         final sparePart = SparePart(
           partName: entry.name.text.trim(),
-          partId: entry.partId.text.trim(),
-          category: entry.category!,
-          unitType: entry.unitType!,
+          category: entry.category!,          // safe due to guard above// safe due to guard above
           description: entry.description.text.trim(),
           quantity: qty,
           minStock: minStock,
-          expectedDateNeeded: entry.expectedDate!,
+          expectedDateNeeded: entry.expectedDate!, // safe due to guard above
           requestedDate: now,
           requesterName: _requesterName ?? 'Unknown User',
           department: _requesterDepartment ?? 'N/A',
@@ -327,14 +401,24 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
 
         final data = sparePart.toJson();
         data['requestReason'] = _reasonController.text.trim();
+        data['totalUsed'] = 0;
+        data['lastUsedAt'] = null;
+
+        // Write to Firestore
         await _controller.sparePartsCollection.add(data);
       }
 
       if (!mounted) return;
+
+      // Success UI
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Request submitted for ${_parts.length} part${_parts.length == 1 ? '' : 's'}.' )),
       );
-      Navigator.pop(context);
+
+      // Close this screen if needed (e.g., return to list)
+      if (Navigator.canPop(context)) {
+        Navigator.pop(context);
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -344,6 +428,7 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
       if (mounted) setState(() => _submitting = false);
     }
   }
+
 
   InputDecoration _fieldDecoration(String hint) {
     return InputDecoration(
@@ -633,166 +718,155 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
   }
 
   Widget _buildPartForm(_PartEntry entry, int index) {
-    return Form(
-      key: entry.formKey,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE0E3E7), width: 1.4),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text(
-                  'Part ${index + 1}',
-                  style: GoogleFonts.urbanist(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: const Color(0xFF021036),
-                  ),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE0E3E7), width: 1.4),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 8,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Part ${index + 1}',
+                style: GoogleFonts.urbanist(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF021036),
                 ),
-                const Spacer(),
-                if (_parts.length > 1)
-                  IconButton(
-                    onPressed: () => _removePart(index),
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    tooltip: 'Remove this part',
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Part Name *',
-              hint: 'Enter full part name',
-              controller: entry.name,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Part name is required';
-                if (v.trim().length < 2) return 'Enter at least 2 characters';
-                return null;
-              },
-            ),
-            // const SizedBox(height: 16),
-            // _buildTextField(
-            //   label: 'Part ID / Number *',
-            //   hint: 'Enter unique identifier',
-            //   controller: entry.partId,
-            //   validator: (v) {
-            //     if (v == null || v.trim().isEmpty) return 'Part ID is required';
-            //     if (!RegExp(r'^[A-Za-z0-9\-_.]+$').hasMatch(v.trim())) {
-            //       return 'Use letters, numbers, hyphen or underscore';
-            //     }
-            //     return null;
-            //   },
-            // ),
-            const SizedBox(height: 16),
-            _buildDropdown(
-              label: 'Category *',
-              hint: 'Select a category',
-              value: entry.category,
-              items: _categories,
-              onChanged: (val) => setState(() => entry.category = val),
-            ),
-            const SizedBox(height: 16),
-            // _buildDropdown(
-            //   label: 'Unit Type *',
-            //   hint: 'Select unit type',
-            //   value: entry.unitType,
-            //   items: _unitTypes,
-            //   onChanged: (val) => setState(() => entry.unitType = val),
-            // ),
-            // const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Description *',
-              hint: 'Describe the part and its purpose',
-              controller: entry.description,
-              maxLines: 4,
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Description is required';
-                if (v.trim().length < 10) return 'Provide more detail';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Estimated Quantity *',
-              hint: 'Enter quantity',
-              controller: entry.quantity,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Quantity is required';
-                final qty = int.tryParse(v.trim());
-                if (qty == null) return 'Enter a valid number';
-                if (qty <= 0) return 'Quantity must be greater than zero';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Minimum Stock Level *',
-              hint: 'Enter minimum stock threshold',
-              controller: entry.minStock,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Minimum stock is required';
-                final qty = int.tryParse(v.trim());
-                if (qty == null) return 'Enter a valid number';
-                if (qty <= 0) return 'Minimum stock must be greater than zero';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            _buildExpectedDateField(entry),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Cost (RM) *',
-              hint: 'Enter cost price',
-              controller: entry.cost,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Cost is required';
-                final value = double.tryParse(v.trim());
-                if (value == null) return 'Enter a valid amount';
-                if (value < 0) return 'Cost cannot be negative';
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            _buildTextField(
-              label: 'Selling Price (RM) *',
-              hint: 'Enter selling price',
-              controller: entry.sellPrice,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return 'Selling price is required';
-                final value = double.tryParse(v.trim());
-                if (value == null) return 'Enter a valid amount';
-                if (value < 0) return 'Selling price cannot be negative';
-                final cost = double.tryParse(entry.cost.text.trim());
-                if (cost != null && value < cost) {
-                  return 'Selling price cannot be lower than cost';
-                }
-                return null;
-              },
-            ),
-            const SizedBox(height: 16),
-            _buildImagePicker(entry, index),
-          ],
-        ),
+              ),
+              const Spacer(),
+              if (_parts.length > 1)
+                IconButton(
+                  onPressed: () => _removePart(index),
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  tooltip: 'Remove this part',
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildTextField(
+            label: 'Part Name *',
+            hint: 'Enter full part name',
+            controller: entry.name,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Part name is required';
+              if (v.trim().length < 2) return 'Enter at least 2 characters';
+              return null;
+            },
+          ),
+          // const SizedBox(height: 16),
+          // _buildTextField(
+          //   label: 'Part ID / Number *',
+          //   hint: 'Enter unique identifier',
+          //   controller: entry.partId,
+          //   validator: (v) {
+          //     if (v == null || v.trim().isEmpty) return 'Part ID is required';
+          //     if (!RegExp(r'^[A-Za-z0-9\-_.]+$').hasMatch(v.trim())) {
+          //       return 'Use letters, numbers, hyphen or underscore';
+          //     }
+          //     return null;
+          //   },
+          // ),
+          const SizedBox(height: 16),
+          _buildDropdown(
+            label: 'Category *',
+            hint: 'Select a category',
+            value: entry.category,
+            items: _categories,
+            onChanged: (val) => setState(() => entry.category = val),
+          ),
+          const SizedBox(height: 16),
+
+          _buildTextField(
+            label: 'Description *',
+            hint: 'Describe the part and its purpose',
+            controller: entry.description,
+            maxLines: 4,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Description is required';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildTextField(
+            label: 'Estimated Quantity *',
+            hint: 'Enter quantity',
+            controller: entry.quantity,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Quantity is required';
+              final qty = int.tryParse(v.trim());
+              if (qty == null) return 'Enter a valid number';
+              if (qty <= 0) return 'Quantity must be greater than zero';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildTextField(
+            label: 'Minimum Stock Level *',
+            hint: 'Enter minimum stock threshold',
+            controller: entry.minStock,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Minimum stock is required';
+              final qty = int.tryParse(v.trim());
+              if (qty == null) return 'Enter a valid number';
+              if (qty <= 0) return 'Minimum stock must be greater than zero';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildExpectedDateField(entry),
+          const SizedBox(height: 16),
+          _buildTextField(
+            label: 'Cost (RM) *',
+            hint: 'Enter cost price',
+            controller: entry.cost,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Cost is required';
+              final value = double.tryParse(v.trim());
+              if (value == null) return 'Enter a valid amount';
+              if (value < 0) return 'Cost cannot be negative';
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildTextField(
+            label: 'Selling Price (RM) *',
+            hint: 'Enter selling price',
+            controller: entry.sellPrice,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Selling price is required';
+              final value = double.tryParse(v.trim());
+              if (value == null) return 'Enter a valid amount';
+              if (value < 0) return 'Selling price cannot be negative';
+              final cost = double.tryParse(entry.cost.text.trim());
+              if (cost != null && value < cost) {
+                return 'Selling price cannot be lower than cost';
+              }
+              return null;
+            },
+          ),
+          const SizedBox(height: 16),
+          _buildImagePicker(entry, index),
+        ],
       ),
     );
   }
@@ -886,11 +960,14 @@ class _IVAddNewPartsWidgetState extends State<IVAddNewPartsWidget> {
                 const SizedBox(height: 12),
                 _buildNumberStepper(),
                 const SizedBox(height: 16),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: KeyedSubtree(
-                    key: ValueKey(_activeIndex),
-                    child: _buildPartForm(_parts[_activeIndex], _activeIndex),
+                Form(
+                  key:_formKey,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: KeyedSubtree(
+                      key: ValueKey(_activeIndex),
+                      child: _buildPartForm(_parts[_activeIndex], _activeIndex),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

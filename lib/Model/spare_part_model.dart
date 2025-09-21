@@ -2,7 +2,6 @@ class SparePart {
   final String partName;
   final String? partId;
   final String category;
-  final String unitType;
   final String description;
   final int quantity;
   final int minStock;
@@ -20,7 +19,6 @@ class SparePart {
     required this.partName,
     this.partId,
     required this.category,
-    required this.unitType,
     required this.description,
     required this.quantity,
     required this.minStock,
@@ -39,7 +37,6 @@ class SparePart {
     'partName': partName,
     'partId': partId,
     'category': category,
-    'unitType': unitType,
     'description': description,
     'quantity': quantity,
     'minStock': minStock,

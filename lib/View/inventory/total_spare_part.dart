@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ui';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_flow/View/inventory/restock.dart';
 import 'package:flutter_flow/View/inventory/spare_part_detail.dart';
@@ -28,7 +29,7 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
   final TextEditingController _searchCtrl = TextEditingController();
   SortMode _sort = SortMode.none;
   String? _selectedCategory;
-
+  List<Map<String, dynamic>> _lastRaw = [];
   late Future<void> _loadFuture;
   List<Map<String, dynamic>> _allParts = [];
   List<Map<String, dynamic>> _visibleParts = [];
@@ -43,21 +44,22 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
         return controller.fetchSpareParts();
     }
   }
+
   @override
   void initState() {
     super.initState();
     _selectedCategory = widget.initialCategory;
 
-    _loadFuture = _fetch(sparePartController).then((data) {
-      _allParts = data;
-      _applyAll();
-    });
+    // _loadFuture = _fetch(sparePartController).then((data) {
+    //   _allParts = data;
+    //   _applyAll();
+    // });
   }
 
   void _applyAll() {
     List<Map<String, dynamic>> res = List<Map<String, dynamic>>.from(_allParts);
 
-    // Filter by category (exact match)
+    // Filter by category
     if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
       res = res.where((p) {
         final cat = (p['category'] ?? '').toString();
@@ -75,47 +77,88 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
       }).toList();
     }
 
-    // Sort by partName (fallback to empty string)
-    int cmp(Map a, Map b) {
+    // 🔴 Custom sort: negatives first
+    res.sort((a, b) {
+      final qa = (a['quantity'] is int) ? a['quantity'] as int : int.tryParse('${a['quantity']}') ?? 0;
+      final qb = (b['quantity'] is int) ? b['quantity'] as int : int.tryParse('${b['quantity']}') ?? 0;
+
+      // If one is negative and the other is not → negative first
+      if (qa < 0 && qb >= 0) return -1;
+      if (qa >= 0 && qb < 0) return 1;
+
+      // Otherwise fallback to partName comparison
       final A = ((a['partName'] ?? '') as String).toLowerCase();
       final B = ((b['partName'] ?? '') as String).toLowerCase();
       return A.compareTo(B);
-    }
-    if (_sort == SortMode.asc) {
-      res.sort(cmp);
-    } else if (_sort == SortMode.desc) {
-      res.sort(cmp);
+    });
+
+    // Apply user sort toggle (asc / desc)
+    if (_sort == SortMode.desc) {
       res = res.reversed.toList();
+    } else if (_sort == SortMode.none) {
+      // Optionally: keep negative-first logic but do not apply name sorting
+      // In that case, remove A.compareTo(B) above and just group negatives first.
     }
 
     setState(() => _visibleParts = res);
   }
 
-  void _onSearchPressed() => _applyAll();
+  void _onSearchPressed() => setState(() {});
+
 
   void _onClearFilters() {
     _selectedCategory = null;
     _searchCtrl.clear();
     _sort = SortMode.none;
-    _applyAll();
+    setState(() {});
   }
-
   void _toggleSort() {
-    setState(() {
-      if (_sort == SortMode.none) {
-        _sort = SortMode.asc;
-      } else if (_sort == SortMode.asc) {
-        _sort = SortMode.desc;
-      } else {
-        _sort = SortMode.none;
-      }
+    if (_sort == SortMode.none) _sort = SortMode.asc;
+    else if (_sort == SortMode.asc) _sort = SortMode.desc;
+    else _sort = SortMode.none;
+    setState(() {});
+  }
+  List<Map<String, dynamic>> _process(List<Map<String, dynamic>> input) {
+    var res = List<Map<String, dynamic>>.from(input);
+
+    // Filter by category
+    if (_selectedCategory != null && _selectedCategory!.isNotEmpty) {
+      res = res.where((p) => (p['category'] ?? '').toString() == _selectedCategory).toList();
+    }
+
+    // Search (name + partId)
+    final q = _searchCtrl.text.trim().toLowerCase();
+    if (q.isNotEmpty) {
+      res = res.where((p) {
+        final name = (p['partName'] ?? '').toString().toLowerCase();
+        final id   = (p['partId'] ?? '').toString().toLowerCase();
+        return name.contains(q) || id.contains(q);
+      }).toList();
+    }
+
+    // Negatives first, then name
+    res.sort((a, b) {
+      int asInt(dynamic v) => v is int ? v : int.tryParse('$v') ?? 0;
+      final qa = asInt(a['quantity']);
+      final qb = asInt(b['quantity']);
+      if (qa < 0 && qb >= 0) return -1;
+      if (qa >= 0 && qb < 0) return 1;
+
+      final A = ((a['partName'] ?? '') as String).toLowerCase();
+      final B = ((b['partName'] ?? '') as String).toLowerCase();
+      return A.compareTo(B);
     });
-    _applyAll();
+
+    // Apply user sort toggle
+    if (_sort == SortMode.desc) res = res.reversed.toList();
+    // if _sort == none, we keep the “negative-first + name” default above.
+
+    return res;
   }
 
   Future<void> _openFilterSheet() async {
     // Build category list from data
-    final cats = _allParts
+    final cats = _lastRaw
         .map((p) => (p['category'] ?? '').toString())
         .where((s) => s.isNotEmpty)
         .toSet()
@@ -258,7 +301,14 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
                     MaterialPageRoute(
                       builder: (context) => IVAddNewPartsWidget(),
                     ),
+
                   );
+                  setState(() {
+                    _loadFuture = _fetch(sparePartController).then((data) {
+                      _allParts = data;
+                      _applyAll();
+                    });
+                  });
                 },
               ),
             ),
@@ -368,59 +418,111 @@ class _IVTotalSparePartWidgetState extends State<IVTotalSparePartWidget> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: FutureBuilder<void>(
-                  future: _loadFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
+                child: Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 0),
+                    child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                      stream: FirebaseFirestore.instance
+                          .collection('spare_parts')
+                          .snapshots(),
+                      builder: (context, snap) {
+                        if (snap.connectionState == ConnectionState.waiting) {
+                          return const Center(child: CircularProgressIndicator());
+                        }
+                        if (snap.hasError) {
+                          return Center(child: Text('Error: ${snap.error}'));
+                        }
 
-                    // Empty state
-                    if (_visibleParts.isEmpty) {
-                      return const SizedBox(
-                        height: 280,
-                        child: Center(child: Text('No spare parts found.')),
-                      );
-                    }
+                        final docs = snap.data?.docs ?? [];
+                        // Map docs -> maps your UI expects
+                        final raw = docs.map((d) {
+                          final data = d.data();
+                          num asNum(dynamic v) =>
+                              v is num ? v : num.tryParse('$v') ?? 0;
+                          int asInt(dynamic v) =>
+                              v is int ? v : int.tryParse('$v') ?? 0;
+                          double asDouble(dynamic v) =>
+                              v is num ? v.toDouble() : double.tryParse('$v') ?? 0.0;
 
-                    // List
-                    return ListView.separated(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      itemCount: _visibleParts.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 15),
-                      itemBuilder: (context, index) {
-                        final p = _visibleParts[index];
-                        final double cost = (p['cost'] is num)
-                            ? (p['cost'] as num).toDouble()
-                            : double.tryParse('${p['cost']}') ?? 0.0;
+                          return {
+                            'id': d.id,
+                            'partName': (data['partName'] ?? '').toString(),
+                            'partId': (data['partId'] ?? '').toString(),
+                            'quantity': asInt(data['quantity']),
+                            'minStock': asInt(data['minStock']),
+                            'sellPrice': asDouble(data['sellPrice']),
+                            'cost': asDouble(data['cost']),
+                            'category': (data['category'] ?? '').toString(),
+                            'department': (data['department'] ?? '').toString(),
+                            'imagePath': (data['imagePath'] ?? '').toString(),
+                          };
+                        }).toList();
+                        _lastRaw = raw;
+                        // Apply top-level page filter
+                        List<Map<String, dynamic>> filtered;
+                        switch (widget.filter) {
+                          case 'lowStock':
+                          // strictly low stock: qty > 0 && qty < minStock
+                            filtered = raw.where((p) {
+                              final q = (p['quantity'] as int);
+                              final m = (p['minStock'] as int);
+                              return q > 0 && m > 0 && q < m;
+                            }).toList();
+                            break;
+                          case 'outOfStock':
+                          // out of stock includes zero or negative
+                            filtered = raw.where((p) => (p['quantity'] as int) <= 0).toList();
+                            break;
+                          default:
+                            filtered = raw;
+                        }
 
-                        final double sellPrice = (p['sellPrice'] is num)
-                            ? (p['sellPrice'] as num).toDouble()
-                            : double.tryParse('${p['sellPrice']}') ?? 0.0;
-                        final int minStock = (p['minStock'] is int)
-                            ? p['minStock'] as int
-                            : int.tryParse('${p['minStock']}') ?? 0;
-                        return _PartTile(
-                          docId: p['id'] as String,
-                          title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
-                              ? p['partName'] as String
-                              : 'Unnamed Part',
-                          partId: (p['partId'] as String?) ?? '',
-                          category: (p['category'] as String?) ?? '',
-                          quantity: (p['quantity'] is int)
-                              ? p['quantity'] as int
-                              : int.tryParse('${p['quantity']}') ?? 0,
-                          location: (p['department'] as String?) ?? '—',
-                          lastRestocked: '',
-                          imageUrl: (p['imagePath'] as String?) ?? '',
-                          inStockColor: Colors.green,
-                          costPrice: cost,
-                          sellPrice: sellPrice,
-                          minStock: minStock,
+                        final visible = _process(filtered);
+
+                        if (visible.isEmpty) {
+                          return const SizedBox(
+                            height: 280,
+                            child: Center(child: Text('No spare parts found.')),
+                          );
+                        }
+
+                        return ListView.separated(
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          itemCount: visible.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 15),
+                          itemBuilder: (context, index) {
+                            final p = visible[index];
+                            final double cost = p['cost'] is num
+                                ? (p['cost'] as num).toDouble()
+                                : double.tryParse('${p['cost']}') ?? 0.0;
+                            final double sellPrice = p['sellPrice'] is num
+                                ? (p['sellPrice'] as num).toDouble()
+                                : double.tryParse('${p['sellPrice']}') ?? 0.0;
+                            final int minStock = p['minStock'] is int
+                                ? p['minStock'] as int
+                                : int.tryParse('${p['minStock']}') ?? 0;
+
+                            return _PartTile(
+                              docId: p['id'] as String,
+                              title: ((p['partName'] as String?)?.trim().isNotEmpty ?? false)
+                                  ? p['partName'] as String
+                                  : 'Unnamed Part',
+                              partId: (p['partId'] as String?) ?? '',
+                              category: (p['category'] as String?) ?? '',
+                              quantity: p['quantity'] as int,
+                              location: (p['department'] as String?) ?? '—',
+                              lastRestocked: '',
+                              imageUrl: (p['imagePath'] as String?) ?? '',
+                              inStockColor: Colors.green,
+                              costPrice: cost,
+                              sellPrice: sellPrice,
+                              minStock: minStock,
+                            );
+                          },
                         );
                       },
-                    );
-                  },
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -641,7 +743,7 @@ class _PartTile extends StatelessWidget {
                                   elevation: 0,
                                 ),
                                 onPressed: () {
-                                  // TODO: navigate to details with the part id
+
                                   Navigator.push(context, MaterialPageRoute(builder: (content)=>IVSparePartDetailsWidget(sparePartId:docId) ));
                                 },
                                 child: const Text(
