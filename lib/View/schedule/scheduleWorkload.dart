@@ -602,7 +602,19 @@ class _ScheduleWorkloadWidgetState extends State<ScheduleWorkloadWidget> {
       }
       grouped[dateKey]!.add(job);
     }
-    return grouped;
+
+    final sortedKeys = grouped.keys.toList()
+      ..sort((a, b) {
+        final dateA = DateFormat('dd MMMM yyyy, EEEE').parse(a);
+        final dateB = DateFormat('dd MMMM yyyy, EEEE').parse(b);
+        return dateA.compareTo(dateB); // Ascending order
+      });
+
+    final sortedMap = <String, List<Jobs>>{};
+    for (var key in sortedKeys) {
+      sortedMap[key] = grouped[key]!;
+    }
+    return sortedMap;
   }
 
   String _toTitleCase(String text) {
