@@ -12,6 +12,7 @@ class HistoryController {
         .map((s) => s.docs.map((d) => HistoryEntry.fromDoc(d)).toList());
   }
 
+  /// Last interaction date (createdAt of most recent history)
   Stream<DateTime?> lastInteraction(String customerId) {
     return _col
         .where('customerId', isEqualTo: customerId)
@@ -29,6 +30,7 @@ class HistoryController {
     await _col.add(entry.toMap());
   }
 
+  /// All service types (global options list, e.g. separate collection)
   Stream<List<String>> serviceTypeOptions() {
     return FirebaseFirestore.instance
         .collection('service_types')
@@ -40,5 +42,19 @@ class HistoryController {
               .where((e) => e.isNotEmpty)
               .toList(),
         );
+  }
+
+  /// (Optional) Service types that actually appear in this customer's history.
+  /// Useful if you want the filter menu to only show relevant types.
+  Stream<List<String>> serviceTypesForCustomer(String customerId) {
+    return _col.where('customerId', isEqualTo: customerId).snapshots().map((s) {
+      final set = <String>{};
+      for (final d in s.docs) {
+        final v = (d.data()['serviceType'] ?? '').toString().trim();
+        if (v.isNotEmpty) set.add(v);
+      }
+      final list = set.toList()..sort();
+      return list;
+    });
   }
 }
